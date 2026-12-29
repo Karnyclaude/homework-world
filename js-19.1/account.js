@@ -79,12 +79,12 @@ export async function connect() {
   } catch (e) { setState('off'); }
 }
 async function connectGoogle() {
-  if (!await G.ask()) return setState('off'); cloud.via = 'google'; await limit(G.load(), 25000); const u = G.user(); if (!u) return setState('login'); const r = await limit(G.read(), 12000); cloud.remote = r; seen.clear(); if (r) seen.add(r.at || 0); cloud.me = tag('g' + u.uid); cloud.mail = u.email || ''; const own = !!G.owner() && G.owner() === u.uid; setState('ready'); if (who.owner !== own) { who.owner = own; emit('owner'); }
+  if (!await G.ask()) return setState('off'); cloud.via = 'google'; await limit(G.load(), 25000); const u = G.user(); if (!u) return setState('login'); const r = await limit(G.read(), 12000); cloud.remote = r; seen.clear(); if (r) seen.add(r.at || 0); cloud.me = tag('g' + u.uid); cloud.mail = u.email || ''; const own = await limit(G.isAdmin(), 8000).catch(() => false); setState('ready'); if (who.owner !== own) { who.owner = own; emit('owner'); }
   if (isCloud()) { if (acc.cur !== cloud.me) { openSlot(''); emit('account'); } else compare(); }
 }
 // the Google window. Call it straight from a tap. 'ok', 'closed', 'blocked', 'net', 'domain', or 'fail'
 export async function google(fake) {
-  if (!G.loaded()) return 'net'; try { await G.signIn(fake); } catch (e) { const c = String(e?.code || ''); return /popup-closed|cancelled-popup|user-cancelled/.test(c) ? 'closed' : /popup-blocked|operation-not-supported/.test(c) ? 'blocked' : /network|timeout/.test(c) ? 'net' : /unauthorized-domain/.test(c) ? 'domain' : 'fail'; }
+  if (!G.loaded()) return 'net'; try { await G.signIn(fake); } catch (e) { const c = String(e?.code || ''); return /popup-closed|cancelled-popup|user-cancelled/.test(c) ? 'closed' : /popup-blocked|operation-not-supported/.test(c) ? 'blocked' : /network|timeout/.test(c) ? 'net' : /unauthorized-domain|configuration-not-found|operation-not-allowed/.test(c) ? 'domain' : 'fail'; }
   cloud.state = 'idle'; await connect(); return cloud.state === 'ready' ? 'ok' : 'net';
 }
 export const switchGoogle = async () => { if (isCloud()) await signOut(); else await leave(); };
@@ -107,4 +107,4 @@ export async function signCloud(keep) {
 }
 export function settle(keep) { const r = cloud.newer; cloud.newer = null; if (r) seen.add(r.at || 0); if (r && keep === 'online') { openSlot(acc.cur, r); emit('account'); } else { if (r) store(); push(true); } emit('cloud', cloud.state); }
 export { peek, played };
-export const rename = n => { n = clean(n); if (taken(n) && !who.owner) return false; save.nick = n; store(); emit('account'); return true; };
+export const rename = n => { n = clean(n); if (taken(n) && !who.owner) return false; save.nick = n; store(); emit('account'); emit('nick'); return true; };

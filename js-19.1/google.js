@@ -2,9 +2,9 @@
 // data/web.json holds the address of that website and the public settings of the Firebase project; without them, or inside Claude, there is no Google button.
 // What is stored online is only the save, under the player's own number. The name and mail address of the Google account are never written into it.
 const V = './vendor/firebase-'; let cfg = null, web = '', lib = null, loading = null, auth = null, base = null; const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-// settings: { apiKey, authDomain, projectId, appId, owner (the number of the admin) }
+// settings: { apiKey, authDomain, projectId, appId }
 const settings = fetch('data/web.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(c => { web = /^https:\/\//.test(c?.url || '') ? c.url : ''; const g = c?.google; cfg = !window.claude?.use && g?.apiKey && g.projectId ? g : null; return cfg; }).catch(() => null);
-export const ask = () => settings, home = () => web, on = () => !!cfg, owner = () => cfg?.owner || '', user = () => auth?.currentUser || null;
+export const ask = () => settings, home = () => web, on = () => !!cfg, user = () => auth?.currentUser || null;
 // Google does not allow its sign-in window inside the browsers of chat apps
 const UA = navigator.userAgent; export const inApp = /\bLine\//i.test(UA) ? 'LINE' : /Instagram/i.test(UA) ? 'Instagram' : /FBAN|FBAV|FB_IAB|Messenger/i.test(UA) ? 'Facebook' : /TikTok|musical_ly|BytedanceWebview/i.test(UA) ? 'TikTok' : /; wv\)/.test(UA) ? 'app' : '';
 export function load() {
@@ -26,4 +26,25 @@ const pack = s => ({ v: 1, at: Math.round(s.at || Date.now()), lv: Math.round(s.
 export const read = async () => open(await lib.F.getDoc(ref()));
 // writes the save, unless another device has saved in between: then that save is given back and nothing is written. mine: the times of the saves this device knows
 export const write = (s, mine) => lib.F.runTransaction(base, async t => { const r = ref(), d = open(await t.get(r)); if (mine && d && !mine.has(d.at || 0)) return d; t.set(r, pack(s)); return null; });
-export async function erase() { await lib.F.deleteDoc(ref()); try { await lib.U.deleteUser(auth.currentUser); } catch (e) { await signOut(); } }
+export async function erase() { await dropLine().catch(() => { }); await lib.F.deleteDoc(ref()); try { await lib.U.deleteUser(auth.currentUser); } catch (e) { await signOut(); } }
+
+// ---- what the players share: letters from the admin and the leaderboard. Who may do what is decided by firestore.rules, not here ----
+// the admin is whoever has a document in "admins"; that is made by hand in the Firebase console
+export async function isAdmin() { try { return (await lib.F.getDoc(lib.F.doc(base, 'admins', auth.currentUser.uid))).exists(); } catch (e) { return false; } }
+// the same few calls as the store of the Claude version, so mail.js works with both. Letters are looked for every three minutes
+export function store() {
+  const F = lib.F, D = (...p) => F.doc(base, ...p), box = to => to === '*' ? 'all' : to, L = to => F.collection(base, 'mail', box(to), 'letters'), all = new Set(), snap = (id, d) => ({ id, exists: !!d, data: () => d, metadata: {} });
+  const watch = (get, cb, err, every) => { let on = true, t = 0; const go = async () => { clearTimeout(t); if (!on) return; if (!document.hidden) try { const r = await get(); if (on) cb(r); } catch (e) { if (on) err?.(e); return; } if (on && every) t = setTimeout(go, every); }; all.add(go); go(); return () => { on = false; clearTimeout(t); all.delete(go); }; }, again = () => { for (const f of all) f(); };
+  const sent = async () => (await F.getDoc(D('adm', 'sent'))).data()?.list || [], keep = list => F.setDoc(D('adm', 'sent'), { list: list.slice(0, 60) });
+  return {
+    doc(path) { const [a, b] = path.split('/'); if (a === 'mail') return { async delete() { const [to, id] = b.split('.'); await F.deleteDoc(D('mail', to, 'letters', id)); await keep((await sent()).filter(q => q.id !== b)); again(); } }; const get = async () => { const s = await F.getDoc(D(a, b)); return snap(b, s.exists() ? s.data() : null); }; return { get, async set(d) { await F.setDoc(D(a, b), JSON.parse(JSON.stringify(d))); again(); }, onSnapshot: (cb, err) => watch(get, cb, err) }; },
+    collection() { return {
+      where: (f, op, to) => ({ onSnapshot: (cb, err) => watch(async () => { const r = await Promise.all(to.map(async k => (await F.getDocs(F.query(L(k), F.orderBy('at', 'desc'), F.limit(30)))).docs.map(q => snap(box(k) + '.' + q.id, q.data())))); return { docs: r.flat(), metadata: {} }; }, cb, err, 180000) }),
+      orderBy: () => ({ limit: () => ({ onSnapshot: (cb, err) => watch(async () => ({ docs: (await sent()).map(q => snap(q.id, q)) }), cb, err) }) }),
+      async add(m) { const r = await F.addDoc(L(m.to), m); await keep([{ ...m, id: box(m.to) + '.' + r.id }, ...await sent()]); again(); }
+    }; }
+  };
+}
+export const board = async () => { const F = lib.F, get = k => F.getDocs(F.query(F.collection(base, 'board'), F.orderBy(k, 'desc'), F.limit(50))), all = new Map(), me = auth.currentUser.uid; for (const s of await Promise.all([get('secs'), get('earned')])) for (const d of s.docs) if (d.id !== me) all.set(d.id, { ...d.data(), uid: d.id }); return [...all.values()]; };
+export const putLine = e => lib.F.setDoc(lib.F.doc(base, 'board', auth.currentUser.uid), { name: e.name.slice(0, 16), hero: e.hero, lv: Math.round(e.lv), secs: Math.round(e.secs), earned: Math.round(e.earned), at: lib.F.serverTimestamp() });
+export const dropLine = uid => lib.F.deleteDoc(lib.F.doc(base, 'board', uid || auth.currentUser.uid));

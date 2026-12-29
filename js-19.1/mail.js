@@ -1,12 +1,14 @@
 // Gifts from the admin, in two ways. Gift codes (gift.js) work for everyone: the admin sends them in any chat.
 // Letters straight into the game need a rule in the game's store that lets players read "mail"; LIVE is only true once that rule is there
-export const LIVE = false;
+// On the game's own website letters always work: players and the admin sign in with Google there
+export let LIVE = false;
 // Letters: they are kept in the game's own store: everyone who is logged in to Claude can read the ones for them,
 // only the owner of the game can write
 import { save, store, emit, on } from './util.js';
 import { SKINS, give, addCoins } from './skins.js';
 import { TICKETS, giveTicket } from './roster.js';
-import { who, isBoss, BOSS } from './account.js';
+import { who, isBoss, BOSS, cloud } from './account.js';
+import * as G from './google.js';
 import { newId, tidy, open, sign } from './gift.js';
 // state: codes (letters are not switched on), wait (still asking), off (no login or no connection), ready
 export const box = { state: LIVE ? 'wait' : 'codes', list: [], sent: [], book: [], bookOk: false, fresh: 0 }; let db = null, stop = null, stop2 = null, key = null, known = null, asked = '';
@@ -25,7 +27,8 @@ function listen() { // letters for this player and letters for everyone
   if (!db || !LIVE) return; const id = pid(); if (asked === id) return; asked = id; stop?.(); known = null; box.list = []; let late = setTimeout(() => { if (box.state === 'wait') { box.state = 'off'; change(); } }, 12000);
   try { stop = db.collection('mail').where('to', 'in', [id, '*']).onSnapshot(s => { clearTimeout(late); if (asked !== id) return; box.list = s.docs.map(read).sort((a, b) => b.at - a.at); if (!s.metadata.fromCache || s.docs.length) box.state = 'ready'; const now = box.list.filter(m => !opened(m)).map(m => m.id), extra = now.filter(i => !known?.has(i)).length; known = new Set([...(known || []), ...now]); if (extra) { box.fresh = extra; emit('newmail', extra); } change(); }, () => { clearTimeout(late); box.state = 'off'; asked = ''; change(); }); } catch (e) { clearTimeout(late); box.state = 'off'; asked = ''; change(); }
 }
-on('account', () => { if (db) listen(); change(); }); on('owner', () => { if (db) ownerSide(); change(); });
+on('account', () => { if (db) listen(); change(); }); on('owner', () => { if (db && who.owner) ownerSide(); change(); });
+on('cloud', s => { if (cloud.via !== 'google') return; if (s === 'ready' && !db) { db = G.store(); LIVE = true; box.state = 'wait'; asked = ''; listen(); if (who.owner) ownerSide(); change(); } else if (s === 'login') { stop?.(); stop2?.(); stop = stop2 = db = null; asked = ''; LIVE = false; Object.assign(box, { state: 'codes', list: [], sent: [], book: [], bookOk: false, fresh: 0 }); change(); } });
 // put what is in the letter into the save; each letter works once
 export function claim(m) { if (opened(m)) return false; save.got = [...(save.got || []), m.id].slice(-400); if (m.skin) give(m.skin, m.n); if (m.ticket) giveTicket(m.ticket, m.n); if (m.coins) addCoins(m.coins, false); let t = save.upto || 0; for (const q of [...box.list].reverse()) { if (!opened(q)) break; t = Math.max(t, q.at); } save.upto = t; store(); change(); return true; } // upto: every letter up to this moment is open (this goes into the save code)
 // 'ok' with the gift, or why not

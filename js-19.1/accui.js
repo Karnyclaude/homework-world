@@ -38,7 +38,7 @@ function drawGoogle() {
 }
 async function googleIn(fake) {
   if (gbusy) return; gerr = ''; gbusy = true; const known = cloud.state === 'ready', p = known ? Promise.resolve('ok') : google(fake); draw(); const r = await p; gbusy = false;
-  if (r !== 'ok') { gerr = { closed: '', blocked: tt('เบราว์เซอร์บล็อกหน้าต่าง Google อนุญาตป๊อปอัปแล้วลองอีกที', 'The browser blocked the Google window. Allow pop-ups and try again.'), net: tt('ต่ออินเทอร์เน็ตไม่ได้ ลองอีกที', 'No connection. Try again.'), domain: tt('เว็บนี้ยังไม่ได้เปิดให้ล็อกอิน บอกเจ้าของเกมนะ', 'This website is not allowed to sign in yet. Tell the owner of the game.'), fail: tt('ล็อกอินไม่ได้ ลองอีกที หรือใช้ Gmail ส่วนตัวแทนบัญชีโรงเรียน', 'Could not sign in. Try again, or use a personal Gmail instead of a school account.') }[r]; if (gerr) sfx('beep', { v: .4, r: .7 }); draw(); return; }
+  if (r !== 'ok') { gerr = { closed: '', blocked: tt('เบราว์เซอร์บล็อกหน้าต่าง Google อนุญาตป๊อปอัปแล้วลองอีกที', 'The browser blocked the Google window. Allow pop-ups and try again.'), net: tt('ต่ออินเทอร์เน็ตไม่ได้ ลองอีกที', 'No connection. Try again.'), domain: tt('เกมนี้ยังเปิดระบบล็อกอินไม่เสร็จ ลองใหม่ทีหลังนะ', 'Signing in is not switched on for this game yet. Try again later.'), fail: tt('ล็อกอินไม่ได้ ลองอีกที หรือใช้ Gmail ส่วนตัวแทนบัญชีโรงเรียน', 'Could not sign in. Try again, or use a personal Gmail instead of a school account.') }[r]; if (gerr) sfx('beep', { v: .4, r: .7 }); draw(); return; }
   if (isCloud()) { sfx('ding'); chip(); draw(); return; } await online();
 }
 function row(a, o) {
