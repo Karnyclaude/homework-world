@@ -1,16 +1,43 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // One save per player. Only the player who is signed in can read, change or delete it.
+    function me(uid) { return request.auth != null && request.auth.uid == uid; }
+    function admin() { return request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    function number(v, top) { return v is int && v >= 0 && v <= top; }
+
+    // The save of a player: only that player can see, change or delete it.
     match /saves/{uid} {
-      allow read, delete: if request.auth != null && request.auth.uid == uid;
-      allow create, update: if request.auth != null && request.auth.uid == uid
+      allow read, delete: if me(uid);
+      allow create, update: if me(uid)
         && request.resource.data.keys().hasOnly(['v', 'at', 'lv', 'data'])
-        && request.resource.data.v == 1
         && request.resource.data.at is int
-        && request.resource.data.lv is int
+        && number(request.resource.data.lv, 500)
         && request.resource.data.data is string
         && request.resource.data.data.size() < 100000;
     }
+
+    // The leaderboard: signed-in players can see it, each player writes only their own line.
+    match /board/{uid} {
+      allow read: if request.auth != null;
+      allow delete: if me(uid) || admin();
+      allow create, update: if me(uid)
+        && request.resource.data.keys().hasOnly(['name', 'hero', 'lv', 'secs', 'earned', 'at'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 16
+        && request.resource.data.hero is string && request.resource.data.hero.size() <= 12
+        && number(request.resource.data.lv, 500)
+        && number(request.resource.data.secs, 1000000000)
+        && number(request.resource.data.earned, 1000000000000)
+        && request.resource.data.at == request.time;
+    }
+
+    // Letters from the admin to a player address (or to "all").
+    match /mail/{to}/letters/{id} {
+      allow read: if request.auth != null;
+      allow write: if admin();
+    }
+
+    // The admin's own notes. Admins are added by hand in the Firebase console, never from the game.
+    match /adm/{doc} { allow read, write: if admin(); }
+    match /admins/{uid} { allow get: if me(uid); }
   }
 }
