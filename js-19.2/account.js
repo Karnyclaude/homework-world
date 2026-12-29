@@ -66,7 +66,7 @@ export function useCode(s) { if (s.pid && s.pid === save.pid) { s.secs = Math.ma
 
 // ---- the online save, where the page is allowed to have one ----
 // via: google or claude · state: wait (still asking), login (nobody is signed in with Google yet), off (not possible here, or no connection), ready, refused · newer: an online save that differs, the player chooses · mail: only for the account screen of this player
-export const cloud = { state: 'idle', via: '', remote: null, newer: null, err: 0, me: '', mail: '' }; const seen = new Set(); let doc = null, busy = false, dirty = false, last = 0, timer = 0;
+export const cloud = { state: 'idle', via: '', remote: null, newer: null, err: 0, me: '', mail: '', why: '' }; const seen = new Set(); let doc = null, busy = false, dirty = false, last = 0, timer = 0;
 const setState = s => { if (cloud.state !== s) { cloud.state = s; emit('cloud', s); } };
 const plain = s => JSON.parse(JSON.stringify(s)), limit = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Error('timeout')), ms))]), rank = s => (s.lv || 0) * 1e5 + (s.xp || 0) + (s.quest || 0) * 1e3;
 const tag = id => { let h = 2166136261; for (const c of String(id)) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return 'c' + h.toString(36); }; export const isCloud = () => !!current()?.cloud;
@@ -76,7 +76,7 @@ export async function connect() {
     if (!window.claude?.use) return await connectGoogle(); cloud.via = 'claude'; const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]); if (!db || !user) return setState('off'); const id = await user.id(); if (!id || await user.can('data.write') === false) return setState('off');
     doc = db.doc(`data/users/${id}/save`); const snap = await limit(doc.get(), 10000); if (!snap.exists && snap.metadata?.fromCache) return setState('off'); const d = snap.exists ? snap.data() : null; cloud.remote = d && d.v === 1 ? plain(d) : null; cloud.me = tag(id); setState('ready');
     if (isCloud()) { if (acc.cur !== cloud.me) { openSlot(''); emit('account'); } else compare(); }
-  } catch (e) { setState('off'); }
+  } catch (e) { cloud.why = /permission|not-found|failed-precondition/i.test(String(e?.code || '')) ? 'rules' : 'net'; setState('off'); } // rules: the database answered, but it does not let anybody in (its rules are missing), or it is not there
 }
 async function connectGoogle() {
   if (!await G.ask()) return setState('off'); cloud.via = 'google'; await limit(G.load(), 25000); const u = G.user(); if (!u) return setState('login'); const r = await limit(G.read(), 12000); cloud.remote = r; seen.clear(); if (r) seen.add(r.at || 0); cloud.me = tag('g' + u.uid); cloud.mail = u.email || ''; const own = await limit(G.isAdmin(), 8000).catch(() => false); setState('ready'); if (who.owner !== own) { who.owner = own; emit('owner'); }
@@ -85,7 +85,7 @@ async function connectGoogle() {
 // the Google window. Call it straight from a tap. 'ok', 'closed', 'blocked', 'net', 'domain', or 'fail'
 export async function google(fake) {
   if (!G.loaded()) return 'net'; try { await G.signIn(fake); } catch (e) { const c = String(e?.code || ''); return /popup-closed|cancelled-popup|user-cancelled/.test(c) ? 'closed' : /popup-blocked|operation-not-supported/.test(c) ? 'blocked' : /network|timeout/.test(c) ? 'net' : /unauthorized-domain|configuration-not-found|operation-not-allowed/.test(c) ? 'domain' : 'fail'; }
-  cloud.state = 'idle'; await connect(); return cloud.state === 'ready' ? 'ok' : 'net';
+  cloud.state = 'idle'; await connect(); return cloud.state === 'ready' ? 'ok' : cloud.why || 'net';
 }
 export const switchGoogle = async () => { if (isCloud()) await signOut(); else await leave(); };
 // takes the online save and the sign-in away; the save on this device becomes a normal one again
