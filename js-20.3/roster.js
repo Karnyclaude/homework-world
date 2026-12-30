@@ -16,7 +16,8 @@ export const tickets = id => int(save.tickets?.[id], 999), allTickets = () => AL
 // the first four are there from the start; the others need a ticket
 export const isOpen = id => !TICKETS[id] || !!save.heroes?.[id];
 export const redeemable = () => ALL.filter(id => tickets(id) && !isOpen(id));
-export function giveTicket(id, n = 1) { if (!TICKETS[id]) return false; save.tickets = { ...save.tickets, [id]: Math.min(999, tickets(id) + int(n, 999)) }; store(); emit('bag'); return true; }
+const kr = q => { save.kr = [...(save.kr || []), { at: Date.now(), ...q }].slice(-6); }; // how Krit came, for the admin
+export function giveTicket(id, n = 1, by = 'gift') { if (!TICKETS[id]) return false; if (id === 'krit') kr({ by }); save.tickets = { ...save.tickets, [id]: Math.min(999, tickets(id) + int(n, 999)) }; store(); emit('bag'); return true; }
 export function redeemTicket(id) { if (!tickets(id) || isOpen(id)) return false; save.tickets = { ...save.tickets, [id]: tickets(id) - 1 }; save.heroes = { ...save.heroes, [id]: 1 }; store(); emit('bag'); emit('roster', id); return true; }
 // tickets of characters you already have can be sold; the one you still need stays with you
 export const spare = id => Math.max(0, tickets(id) - (isOpen(id) ? 0 : 1));
@@ -26,7 +27,7 @@ export function pull(n) { if (!pay(n === 10 ? T10 : T1 * n)) return null; const 
 void coins;
 // ---- the limited banner: Krit 0.1%, nothing 99.9%. The 1000th summon in a row without him is Krit for sure ----
 export const pity = () => int(save.pity, PITY - 1);
-export function summonKrit(n, d = dice) { if (over() || !pay(n === 10 ? K10 : K1 * n)) return null; const L = []; let p = pity(), have = tickets('krit'); for (let i = 0; i < n; i++) { const win = ++p >= PITY || d() < TICKETS.krit.odds; L.push({ id: win ? 'krit' : '', sure: win && p >= PITY, fresh: win && !have && !isOpen('krit') }); if (win) { p = 0; have++; } } save.pity = p; if (have !== tickets('krit')) save.tickets = { ...save.tickets, krit: Math.min(999, have) }; save.pulls = int(save.pulls) + n; store(); emit('bag'); return L; }
+export function summonKrit(n, d = dice) { if (over() || !pay(n === 10 ? K10 : K1 * n)) return null; const L = []; let p = pity(), have = tickets('krit'); for (let i = 0; i < n; i++) { const win = ++p >= PITY || d() < TICKETS.krit.odds; L.push({ id: win ? 'krit' : '', sure: win && p >= PITY, fresh: win && !have && !isOpen('krit') }); if (win) { p = 0; have++; } } save.pity = p; if (have !== tickets('krit')) kr({ by: 'summon', n: int(save.pulls) + n, sure: L.some(q => q.sure) ? 1 : 0 }); if (have !== tickets('krit')) save.tickets = { ...save.tickets, krit: Math.min(999, have) }; save.pulls = int(save.pulls) + n; store(); emit('bag'); return L; }
 
 // ---- the bigger bodies are fetched only when somebody wants to see them ----
 const NEED = { xinn: ['xinn', 'meili'], nn: ['nn', 'freya'] }, bodies = id => TICKETS[id] ? NEED[id] || [id] : [], busy = {};

@@ -8,6 +8,7 @@ import { box, pid, admin, opened, unread, claim, redeem, address, send, recall, 
 import { askOwner, BOSS } from './account.js';
 import * as G from './google.js';
 import { released, over, now, END, publish } from './release.js';
+import { drawPeople, initPeople2 } from './people.js';
 import { sfx } from './audio.js';
 import { $, $$, shown, toast } from './ui.js';
 import { el, pic, coin, comma } from './skinui.js';
@@ -40,7 +41,7 @@ function drawRelease() {
   const m = el('p', 'err', relMsg); m.id = 'rel-msg'; m.setAttribute('role', 'status'); o.append(m);
 }
 export function drawAdmin() {
-  if (!admin()) return; drawRelease(); const o = $('#ad-spawn'); o.textContent = ''; for (const id of IDS) { const k = SKINS[id], b = el('button', 'spawn'); b.id = 'spawn-' + id; b.style.setProperty('--c', k.c); b.append(pic(k.model, k.c), el('b', '', label(id)), el('small', '', tt(`มี ${owned(id)}`, `You have ${owned(id)}`))); b.onclick = () => run(`/skin ${id}`); o.append(b); }
+  if (!admin()) return; drawRelease(); drawPeople(); const o = $('#ad-spawn'); o.textContent = ''; for (const id of IDS) { const k = SKINS[id], b = el('button', 'spawn'); b.id = 'spawn-' + id; b.style.setProperty('--c', k.c); b.append(pic(k.model, k.c), el('b', '', label(id)), el('small', '', tt(`มี ${owned(id)}`, `You have ${owned(id)}`))); b.onclick = () => run(`/skin ${id}`); o.append(b); }
   $('#ad-ticks').replaceChildren(...TIDS.map(id => { const b = el('button', 'spawn'); b.id = 'spawnt-' + id; b.style.setProperty('--c', tcolor(id)); b.append(pic(id, tcolor(id)), el('b', '', tname(id)), el('small', '', tt(`มีตั๋ว ${tickets(id)}`, `You have ${tickets(id)}`))); b.onclick = () => run(`/ticket ${id}`); return b; }));
   const s = $('#ad-skin'), v = s.value; s.textContent = ''; for (const [k, t] of [['', tt('ไม่ใส่', 'None')], ...IDS.map(i => [i, tt('สกิน ', 'Skin: ') + label(i)]), ...TIDS.map(i => ['t:' + i, tickName(i)])]) { const q = el('option', '', t); q.value = k; s.append(q); } s.value = v || '';
   const f = $('#ad-friends'); f.textContent = ''; const all = el('button', 'chip', tt('ทุกคน', 'Everyone')); all.type = 'button'; all.id = 'to-all'; all.onclick = () => { $('#ad-to').value = 'all'; $('#ad-err').textContent = ''; }; f.append(all); for (const q of box.book) { const b = el('button', 'chip', `${q.name} · ${q.id}`); b.type = 'button'; b.onclick = () => { $('#ad-to').value = q.id; $('#ad-name').value = q.name; $('#ad-err').textContent = ''; }; f.append(b); }
@@ -55,7 +56,7 @@ const HELP = () => ['/skin wemmbu | cat | hair | suit | wedding | sport  [n]', '
 export async function run(text) {
   if (!admin()) return; const t = text.trim().replace(/^\//, ''); if (!t) return; const [cmd, ...a] = t.split(/\s+/), n = v => Math.max(1, Math.min(99, parseInt(v, 10) || 1)); log('> /' + t);
   if (/^(skin|spawn|give)$/i.test(cmd)) { const id = skinOf(a[0]); if (!id) return log(tt('ไม่รู้จักสกินนี้: wemmbu, cat, hair, suit, wedding, sport', 'Unknown skin. Use wemmbu, cat, hair, suit, wedding or sport.')); give(id, n(a[1])); sfx('summon', { v: .5 }); if (id === 'cat') sfx('meow', { v: .5 }); log(tt(`เสก ${label(id)} ×${n(a[1])} เข้ากระเป๋าแล้ว`, `${label(id)} ×${n(a[1])} is in your inventory`)); return drawAdmin(); }
-  if (/^(tickets?|hero|char)$/i.test(cmd)) { const id = tickOf(a[0]); if (!id) return log(tt('ไม่รู้จักตัวละครนี้: ungyong, xinn, ari, thun, n, krit', 'Unknown character. Use ungyong, xinn, ari, thun, n or krit.')); giveTicket(id, n(a[1])); sfx('summon', { v: .5 }); log(tt(`เสก${tickName(id)} ×${n(a[1])} เข้ากระเป๋าแล้ว`, `${tickName(id)} ×${n(a[1])} is in your inventory`)); return drawAdmin(); }
+  if (/^(tickets?|hero|char)$/i.test(cmd)) { const id = tickOf(a[0]); if (!id) return log(tt('ไม่รู้จักตัวละครนี้: ungyong, xinn, ari, thun, n, krit', 'Unknown character. Use ungyong, xinn, ari, thun, n or krit.')); giveTicket(id, n(a[1]), 'admin'); sfx('summon', { v: .5 }); log(tt(`เสก${tickName(id)} ×${n(a[1])} เข้ากระเป๋าแล้ว`, `${tickName(id)} ×${n(a[1])} is in your inventory`)); return drawAdmin(); }
   if (/^(items?|food|bag)$/i.test(cmd)) { const k = /^\d{1,2}$/.test(a.at(-1) || '') ? n(a.pop()) : 1, w = a.join(' ').toLowerCase(), L = w === 'all' ? ORDER.filter(q => q !== 'burnt') : ORDER.filter(q => q === w || good(q).en.toLowerCase() === w || good(q).th === w); if (!L.length) return log(tt('ไม่รู้จักของนี้: ', 'Unknown item. Use ') + ORDER.join(', ') + ', all'); for (const q of L) putItem(q, k); sfx('summon', { v: .5 }); return log(tt(`เสก ${L.length > 1 ? 'ของทุกอย่าง' : itemName(L[0])} ×${k} เข้ากระเป๋าแล้ว`, `${L.length > 1 ? 'Everything' : itemName(L[0])} ×${k} is in your bag`)); }
   if (/^coins?$/i.test(cmd)) { const c = Math.min(100000, parseInt(a[0], 10) || 0); if (c < 1) return log('/coins 500'); addCoins(c, false); sfx('coin'); return log(tt(`ได้ ${comma(c)} เหรียญ`, `+${comma(c)} coins`)); }
   if (/^(mail|code|send)$/i.test(cmd)) { const to = address(a.shift() || ''); if (!to) return log(tt('ใส่ ID ผู้เล่น 6 ตัว ชื่อที่เซฟไว้ หรือ all', 'Give a 6-character player ID, a saved name, or all')); const m = { to, skin: '', ticket: '', n: 1, coins: 0, msg: '' }; if (/^tickets?$/i.test(a[0] || '')) { a.shift(); m.ticket = tickOf(a.shift()); if (!m.ticket) return log(tt('ไม่รู้จักตัวละครนี้: ungyong, xinn, ari, thun, n, krit', 'Unknown character. Use ungyong, xinn, ari, thun, n or krit.')); if (/^\d{1,2}$/.test(a[0] || '')) m.n = n(a.shift()); } else if (skinOf(a[0])) { m.skin = skinOf(a.shift()); if (/^\d{1,2}$/.test(a[0] || '')) m.n = n(a.shift()); } if (/^coins?$/i.test(a[0] || '')) { a.shift(); m.coins = Math.min(100000, parseInt(a.shift(), 10) || 0); } m.msg = a.join(' '); return /^code$/i.test(cmd) ? makeCode(m) : post(m); }
@@ -74,6 +75,6 @@ export function initMailUi() {
   // "/" opens the command line while playing
   addEventListener('keydown', e => { if (e.key !== '/' || !admin() || e.target.matches?.('input,select,textarea') || !['play', 'menu'].includes(S.screen)) return; e.preventDefault(); emit('admin'); setTimeout(() => { $('#ad-line').value = '/'; $('#ad-line').focus(); }, 60); });
   on('mail', () => { dots(); if (shown() === 'mail') drawMail(); if (shown() === 'admin') drawAdmin(); }); on('owner', () => { dots(); }); on('account', () => { dots(); if (shown() === 'mail') drawMail(); }); on('bag', () => { if (shown() === 'admin') drawAdmin(); });
-  on('newmail', n => { sfx('papers', { v: .5 }); toast(tt(`มีจดหมายใหม่ ${n} ฉบับ`, n > 1 ? `${n} new letters` : 'You have a new letter')); }); dots(); askOwner().then(initMail);
+  on('newmail', n => { sfx('papers', { v: .5 }); toast(tt(`มีจดหมายใหม่ ${n} ฉบับ`, n > 1 ? `${n} new letters` : 'You have a new letter')); }); dots(); initPeople2(); askOwner().then(initMail);
 }
 void save;

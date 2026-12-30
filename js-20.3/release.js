@@ -8,9 +8,10 @@ export const released = id => words().includes(id);
 export const boss = () => who.owner && isBoss();
 // limited characters: seen by everybody once released, before that by the admin only (or by whoever got one from the admin)
 export const known = id => released(id) || boss() || !!save.heroes?.[id] || !!save.tickets?.[id];
-let off = 0; export const now = () => Date.now() + off, over = () => now() >= END;
+let off = 0, skew = 0; export const clock = () => Date.now() + skew; // the server's time, whatever this device's clock says
+export const now = () => Date.now() + off, over = () => now() >= END;
 // a clock that was set back does not make the banner longer: the later one of this device's clock and the server's counts
-export async function askTime() { try { const r = await fetch('data/changes.json', { cache: 'no-store' }), d = Date.parse(r.headers.get('date') || ''); if (d) off = Math.max(0, d - Date.now()); if (off > 6e4) emit('banner'); } catch (e) { /* the clock of this device it is */ } }
+export async function askTime() { try { const r = await fetch('data/changes.json', { cache: 'no-store' }), d = Date.parse(r.headers.get('date') || ''); if (d) { off = Math.max(0, d - Date.now()); skew = Math.abs(d - Date.now()) > 9e5 ? d - Date.now() : 0; } if (off > 6e4) emit('banner'); } catch (e) { /* the clock of this device it is */ } }
 export const open = id => (released(id) || boss()) && !over();
 export const setFlag = on => { const m = tag(); if (m) m.content = on ? 'krit' : ''; }; // for the tests
 

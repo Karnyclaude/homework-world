@@ -25,8 +25,11 @@ export const rng = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.im
 const KEY = 'kruboy-homework-world', dev = (navigator.language || 'th').toLowerCase().startsWith('th') ? 'th' : 'en';
 const touch = matchMedia('(pointer: coarse)').matches;
 export const DEF_SET = { lang: dev, gfx: 'auto', music: .6, sfx: .8, voice: 1, cam: 1, invert: false, btn: 1, shake: !matchMedia('(prefers-reduced-motion: reduce)').matches, auto: true, nums: true, fps: false };
-const NEW = () => ({ v: 1, hero: 'pun', lv: 0, xp: 0, pencils: [], chests: [], way: ['school'], quest: 0, qn: 0, pos: null, bosses: {}, kills: 0, time: .32, intro: false, coins: 0, skins: {}, wear: {}, tickets: {}, heroes: {}, pity: 0, pid: '', got: [], codes: [], gifts: [], side: {}, bits: {}, track: '', day: null, bag: {}, seen: {}, meal: '', cook: {}, beat: {}, claim: {}, secs: 0, earned: 0 }); // side: jobs for friends, bits: what was already collected for them, track: the job you follow, day: today's homework · got: letters already opened, codes: gift codes already used
+// season: how often the admin has started the game over for everyone. A save from an earlier season starts at 0
+export let season = 0; try { season = Math.max(0, Math.floor(Number(JSON.parse(localStorage.getItem(KEY + '-season')))) || 0); } catch (e) { /* the first one */ }
+const NEW = () => ({ v: 1, hero: 'pun', lv: 0, xp: 0, pencils: [], chests: [], way: ['school'], quest: 0, qn: 0, pos: null, bosses: {}, kills: 0, time: .32, intro: false, coins: 0, skins: {}, wear: {}, tickets: {}, heroes: {}, pity: 0, pid: '', got: [], codes: [], gifts: [], side: {}, bits: {}, track: '', day: null, bag: {}, seen: {}, meal: '', cook: {}, beat: {}, claim: {}, secs: 0, earned: 0, pulls: 0, spins: 0, paid: 0, extra: 0, k0: 0, kr: [], ss: season, mo: 0 }); // side: jobs for friends, bits: what was already collected for them, track: the job you follow, day: today's homework · got: letters already opened, codes: gift codes already used
 // secs: time played, earned: every boy coin ever earned by playing (both are for the leaderboard)
+// what the admin looks at: pulls and spins: summons made, paid: coins spent, extra: coins from gifts and sold things, k0: what was there before these were counted, kr: how Krit came, ss: season, mo: the last thing the admin did to this save
 // bag: { item: how many }, seen: items you ever had, meal: the food on the quick button, cook: { dish: [times, perfect] }, beat: { monster: how many }, claim: rewards already taken from the quest book
 export let save = NEW(), set = { ...DEF_SET };
 export const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
@@ -34,18 +37,29 @@ export const write = (k, o) => { try { localStorage.setItem(k, JSON.stringify(o)
 // acc.cur: the account that is signed in ('' = none) · acc.list: { id, name, pin, hero, lv }
 export const acc = { v: 1, cur: '', list: [] }; { const a = read(KEY + '-acc'); if (a && a.v === 1 && Array.isArray(a.list)) { acc.list = a.list.filter(q => q && q.id && typeof q.name === 'string'); acc.cur = acc.list.some(q => q.id === a.cur) ? a.cur : ''; } }
 export const storeAcc = () => write(KEY + '-acc', acc);
-const slot = id => KEY + (id ? '-acc-' + id : ''), fit = a => a && a.v === 1 ? { ...NEW(), ...a, earned: a.earned ?? guess(a) } : null;
+const slot = id => KEY + (id ? '-acc-' + id : ''), fit = a => a && a.v === 1 ? { ...NEW(), ss: 0, ...a, earned: a.earned ?? guess(a), k0: a.k0 ?? start0(a) } : null;
+export const start0 = a => Math.round((a.coins || 0) + (a.paid || 0) - (a.extra || 0) - (a.earned ?? guess(a))); // coins that were there before the counting began
+export const made = a => (a?.pulls || 0) + (a?.spins || 0); // summons of all kinds: this number only goes up
 // a save from before the leaderboard: count the coins from what was beaten, opened and finished
 export function guess(a) { const n = v => Object.values(v || {}).reduce((s, x) => s + (Number(x) || 0), 0), boss = n(a.bosses); return Math.round(Math.max(0, (a.kills || 0) - boss) * 6 + boss * 120 + (a.chests?.length || 0) * 50 + Object.values(a.side || {}).filter(x => x === 15).length * 95 + Math.max(0, (a.quest || 0) - 9) * 60); }
 { const a = fit(read(slot(acc.cur))), b = read(KEY + '-set'); if (a) save = a; if (b) set = { ...set, ...b }; }
-export const store = () => { save.at = Date.now(); const q = acc.list.find(q => q.id === acc.cur); if (q && (q.lv !== save.lv || q.hero !== save.hero)) { q.lv = save.lv; q.hero = save.hero; storeAcc(); } const ok = write(slot(acc.cur), save); emit('stored', ok); return ok; };
+// force: an older state is put back on purpose. Otherwise a second tab with an older save can't bring back coins that were spent in the first one
+export const store = force => { if (!force) { const k = read(slot(acc.cur)); if (k && k.v === 1 && made(k) > made(save) && (k.mo || 0) >= (save.mo || 0) && (k.ss || 0) >= (save.ss || 0)) { save = fit(k); emit('othertab'); return false; } } save.at = Date.now(); const q = acc.list.find(q => q.id === acc.cur); if (q && (q.lv !== save.lv || q.hero !== save.hero)) { q.lv = save.lv; q.hero = save.hero; storeAcc(); } const ok = write(slot(acc.cur), save); emit('stored', ok); return ok; };
 // change to the save of another account; give replaces what is in it
-export const openSlot = (id, give) => { acc.cur = id; storeAcc(); save = fit(give) || fit(read(slot(id))) || NEW(); if (give) store(); return save; };
+export const openSlot = (id, give) => { acc.cur = id; storeAcc(); save = fit(give) || fit(read(slot(id))) || NEW(); if (give) store(true); return save; };
 export const peek = id => fit(read(slot(id)));
 export const dropSlot = id => { try { localStorage.removeItem(slot(id)); } catch (e) { /* nothing stored */ } };
 export const played = a => !!a && !!(a.lv || a.xp || a.quest || a.chests?.length || a.pencils?.length || a.kills || a.coins || Object.keys(a.skins || {}).length || Object.keys(a.tickets || {}).length || Object.keys(a.heroes || {}).length || Object.keys(a.side || {}).length || Object.keys(a.bag || {}).length || Object.keys(a.cook || {}).length);
 export const storeSet = () => { try { localStorage.setItem(KEY + '-set', JSON.stringify(set)); } catch (e) { /* private mode: settings last until the page closes */ } };
-export const resetSave = () => { const { pid, secs, earned } = save; save = { ...NEW(), pid, secs, earned }; store(); }; // the mail address and the numbers on the leaderboard stay the same
+export const resetSave = () => { const { pid, secs, earned, pulls, spins, paid, extra, ss, mo, got, codes, upto } = save; save = { ...NEW(), pid, secs, earned, pulls, spins, paid, extra, ss, mo, got, codes, upto }; save.k0 = start0(save); store(true); };
+// back to 0 by the admin: only the address, the name and which gifts were opened stay
+export const blank = s => ({ ...NEW(), hero: 'pun', mo: s.mo || 0, ...(s.pid ? { pid: s.pid } : {}), ...(s.nick ? { nick: s.nick } : {}), got: s.got || [], codes: s.codes || [], ...(s.upto ? { upto: s.upto } : {}) });
+// a new season: every save on this device from an earlier one goes. true if there was progress
+export function newSeason(n) {
+  if (!(n > season)) return false; season = n; write(KEY + '-season', n); let had = played(save) && (save.ss || 0) < n; for (const id of ['', ...acc.list.map(q => q.id)]) { const s = read(slot(id)); if (id === acc.cur || !s || (s.ss || 0) >= n) continue; had ||= played(s); dropSlot(id); }
+  acc.list = acc.list.filter(q => q.cloud || q.id === acc.cur); if ((save.ss || 0) < n) { save = blank(save); store(true); } storeAcc(); return had;
+}
+export const swap = s => { save = fit(s) || NEW(); store(true); return save; }; // the mail address and the numbers on the leaderboard stay the same
 export const isTouch = () => touch;
 export const tt = (th, en) => set.lang === 'th' ? th : en;
 

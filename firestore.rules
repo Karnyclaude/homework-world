@@ -1,76 +1,40 @@
 // Before you publish these rules, put the User UID of the admin (Firebase, Authentication, Users) in place of ADMIN_UID
 rules_version = '2';
 service cloud.firestore {
-  match /databases/{database}/documents {
-    // The admin of the game
-    function admin() { return request.auth != null && (request.auth.uid == 'ADMIN_UID' || exists(/databases/$(database)/documents/admins/$(request.auth.uid))); }
-    function me(uid) { return request.auth != null && request.auth.uid == uid; }
-    function number(v, top) { return v is int && v >= 0 && v <= top; }
-
-    // season: how often the game was started over for everyone. mods: what the admin did to one player
-    function season() { return exists(/databases/$(database)/documents/state/game) ? get(/databases/$(database)/documents/state/game).data.get('season', 0) : 0; }
-    function marked(uid) { return exists(/databases/$(database)/documents/mods/$(uid)); }
-    function mods(uid) { return get(/databases/$(database)/documents/mods/$(uid)).data; }
-    function step(uid) { return marked(uid) ? mods(uid).get('m', 0) : 0; }
-    function banned(uid) { return marked(uid) && mods(uid).get('ban', false) == true; }
-
-    // A summon that was made can't be undone by putting an older save back (n counts the summons)
-    function forward() {
-      let a = request.resource.data;
-      let b = resource.data;
-      return a.get('s', 0) > b.get('s', 0) || a.get('m', 0) > b.get('m', 0) || a.get('n', 0) >= b.get('n', 0);
-    }
-
-    // The save of a player: only that player can change it, and the admin can look at it
-    match /saves/{uid} {
-      allow get: if me(uid) || admin();
+  match /databases/{db}/documents {
+    function on() { return request.auth != null; }
+    function me(u) { return on() && request.auth.uid == u; }
+    function admin() { return me('ADMIN_UID'); }
+    function up(v, top) { return v is int && v >= 0 && v <= top; }
+    function got(p, k, no) { return exists(p) ? get(p).data.get(k, no) : no; }
+    function season() { return got(/databases/$(db)/documents/state/game, 'season', 0); }
+    function mod(u, k, no) { return got(/databases/$(db)/documents/mods/$(u), k, no); }
+    function free(u) { return me(u) && mod(u, 'ban', false) == false; }
+    function has(k) { return request.resource.data.get(k, 0); }
+    function had(k) { return resource.data.get(k, 0); }
+    match /saves/{u} {
+      allow get: if me(u) || admin();
       allow list: if admin();
-      allow delete: if me(uid) && !banned(uid);
-      allow create, update: if me(uid)
-        && request.resource.data.keys().hasOnly(['v', 'at', 'lv', 'data', 'n', 's', 'm'])
-        && request.resource.data.at is int
-        && number(request.resource.data.lv, 500)
-        && number(request.resource.data.get('n', 0), 100000000)
-        && request.resource.data.data is string
+      allow delete: if free(u);
+      allow create, update: if free(u)
+        && request.resource.data.keys().hasOnly(['v','at','lv','data','n','s','m'])
+        && has('at') is int && up(has('lv'), 500) && up(has('n'), 100000000)
         && request.resource.data.data.size() < 100000
-        && request.resource.data.get('s', 0) == season()
-        && request.resource.data.get('m', 0) == step(uid)
-        && !banned(uid)
-        && (resource == null || forward());
+        && has('s') == season() && has('m') == mod(u, 'm', 0)
+        && (resource == null || has('s') > had('s') || has('m') > had('m') || has('n') >= had('n'));
     }
-
-    // The leaderboard: signed-in players can see it, each player writes only their own line
-    match /board/{uid} {
-      allow read: if request.auth != null;
-      allow delete: if me(uid) || admin();
-      allow create, update: if me(uid) && !banned(uid)
-        && request.resource.data.keys().hasOnly(['name', 'hero', 'lv', 'secs', 'earned', 'at'])
-        && request.resource.data.name is string && request.resource.data.name.size() <= 16
-        && request.resource.data.hero is string && request.resource.data.hero.size() <= 12
-        && number(request.resource.data.lv, 500)
-        && number(request.resource.data.secs, 1000000000)
-        && number(request.resource.data.earned, 1000000000000)
-        && request.resource.data.at == request.time;
+    match /board/{u} {
+      allow read: if on();
+      allow delete: if me(u) || admin();
+      allow create, update: if free(u)
+        && request.resource.data.keys().hasOnly(['name','hero','lv','secs','earned','at'])
+        && has('name').size() <= 16 && has('hero').size() <= 12 && up(has('lv'), 500)
+        && up(has('secs'), 1000000000) && up(has('earned'), 1000000000000)
+        && has('at') == request.time;
     }
-
-    // Letters from the admin to a player address (or to "all")
-    match /mail/{to}/letters/{id} {
-      allow read: if request.auth != null;
-      allow write: if admin();
-    }
-
-    // Moderation: only the admin can write here
-    match /mods/{uid} {
-      allow get: if me(uid) || admin();
-      allow list, write: if admin();
-    }
-    match /state/{doc} {
-      allow get: if true;
-      allow write: if admin();
-    }
-
-    // The admin's own notes
-    match /adm/{doc} { allow read, write: if admin(); }
-    match /admins/{uid} { allow get: if me(uid); }
+    match /mail/{to}/letters/{id} { allow read: if on(); allow write: if admin(); }
+    match /mods/{u} { allow get: if me(u) || admin(); allow list, write: if admin(); }
+    match /state/{d} { allow get: if true; allow write: if admin(); }
+    match /adm/{d} { allow read, write: if admin(); }
   }
 }

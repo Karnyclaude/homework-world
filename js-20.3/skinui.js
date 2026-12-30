@@ -1,7 +1,9 @@
 // The gacha shop (capsule machine) and the inventory
 import { drawItems } from './bagui.js';
 import { S } from './state.js';
-import { save, tt, on, emit } from './util.js';
+import { save, tt, on, emit, swap } from './util.js';
+import { isCloud, cloud, sync } from './account.js';
+import { site } from './accui.js';
 import { hero } from './heroes/index.js';
 import { SKINS, IDS, ONE, TEN, inSet, owned, extras, dress, wear, sell, spin, coins, label } from './skins.js';
 import { TICKETS, TIDS, ALL, T1, T10, K1, K10, PITY, pity, summonKrit, tname, tcolor, tickets, isOpen, redeemable, redeemTicket, spare, sellTicket, pull, fetchHero } from './roster.js';
@@ -59,7 +61,11 @@ const board = L => new Promise(done => {
 });
 const NIL = [['x = 0 เฉลยแล้ว ไม่มีอะไร', 'x = 0. The answer is nothing'], ['ข้อนี้ได้ศูนย์', 'Zero marks for this one'], ['คำนวณถูกแล้ว แต่ไม่ได้อะไร', 'Correct working, no prize'], ['กิตบอกว่าลองใหม่', 'Krit says: try again'], ['หารด้วยศูนย์ไม่ได้ แต่ได้ศูนย์', 'You cannot divide by zero, but you can get it']];
 async function summonK(n) {
-  if (busy) return; if (!onSale('krit')) { toast(tt('แบนเนอร์กิตหมดเขตแล้ว', 'Krit\'s banner has ended')); tab = '12'; drawShop(); return; } if (!canPay(n > 1 ? K10 : K1)) return; const L = summonKrit(n); if (!L) return; purses(); busy = 1; $('#won').hidden = true; $('#shop .body').scrollTo(0, 0); await board(L); const win = L.some(q => q.id); if (win && !calm.matches && shown() === 'shop') { sfx('realm', { v: .8 }); await mathOver(); } busy = 0; if (shown() === 'shop') answers(L, win);
+  if (busy) return; if (!onSale('krit')) { toast(tt('แบนเนอร์กิตหมดเขตแล้ว', 'Krit\'s banner has ended')); tab = '12'; drawShop(); return; } // on the website Krit's banner needs a Google account, and every summon is stored online before the answer is shown: it can't be taken back by loading an older save
+  if (site() && (!isCloud() || cloud.state !== 'ready')) { sfx('beep', { v: .4, r: .7 }); toast(isCloud() ? tt('ต้องต่อเน็ตก่อนถึงจะอัญเชิญกิตได้', 'Krit’s banner needs a connection. Try again in a moment.') : tt('ล็อกอินด้วย Google ก่อน แล้วค่อยอัญเชิญกิต', 'Sign in with Google first, then summon Krit.')); show('account'); return; }
+  if (!canPay(n > 1 ? K10 : K1)) return; const before = JSON.parse(JSON.stringify(save)), L = summonKrit(n); if (!L) return; purses(); busy = 1; $('#won').hidden = true; $('#shop .body').scrollTo(0, 0);
+  if (site()) { for (const b of ['#k-one', '#k-ten']) $(b).disabled = true; const slow = setTimeout(() => toast(tt('กำลังบันทึกออนไลน์…', 'Saving online…')), 1200), ok = await sync(); clearTimeout(slow); for (const b of ['#k-one', '#k-ten']) $(b).disabled = false; if (!ok) { busy = 0; if (cloud.state === 'ready' && !cloud.newer && save.pulls > (before.pulls || 0)) swap(before); emit('bag'); toast(tt('ต่อเน็ตไม่ได้ อัญเชิญไม่สำเร็จ เหรียญยังอยู่ครบ', 'No connection. Nothing was summoned and your coins are still there.')); if (shown() === 'shop') drawShop(); return; } }
+  await board(L); const win = L.some(q => q.id); if (win && !calm.matches && shown() === 'shop') { sfx('realm', { v: .8 }); await mathOver(); } busy = 0; if (shown() === 'shop') answers(L, win);
 }
 const mathOver = () => new Promise(r => { let t0 = 0, open = 0; const f = t => { t0 ||= t; const k = (t - t0) / 650, e = () => document.getElementById('mwipe'); wipe(Math.min(2, k)); e()?.classList.add('top'); if (k >= 1 && !open) { open = 1; r(); } if (k < 2) requestAnimationFrame(f); else { wipe(0); e()?.classList.remove('top'); } }; requestAnimationFrame(f); });
 function answers(L, win) {

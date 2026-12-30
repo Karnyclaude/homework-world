@@ -38,7 +38,7 @@ const find = t => { const m = String(t).slice(0, 2e5).match(/HWS(?:-[0-9A-Z]{8})
 
 // ---- who is on the board ----
 let friends = {}, shared = []; { const a = read(KEY); if (a && a.v === 1 && a.list) for (const e of Object.values(a.list).slice(0, 300)) if (e && Number.isInteger(e.id) && typeof e.name === 'string') friends[e.id] = { id: e.id, name: clean(e.name) || '?', at: int(e.at, 2 ** 24), secs: int(e.secs, 1e9), earned: int(e.earned, 1e9), lv: int(e.lv, 500), hero: HERO.includes(e.hero) ? e.hero : 'pun' }; }
-const now = () => Math.max(0, Math.floor(Date.now() / 60000) - T0), guest = p => tt('ผู้เล่น ', 'Player ') + (p ? 1000 + idOf(p) % 9000 : '?');
+export const nameless = p => guest(/^[0-9A-Z]{6}$/.test(p || '') ? p : ''); const now = () => Math.max(0, Math.floor(Date.now() / 60000) - T0), guest = p => tt('ผู้เล่น ', 'Player ') + (p ? 1000 + idOf(p) % 9000 : '?');
 const entry = (s, name, me) => { const p = s === save ? pid() : /^[0-9A-Z]{6}$/.test(s.pid || '') ? s.pid : ''; return { id: p ? idOf(p) : -1, name: name || guest(p), at: s === save ? now() : int((s.at || 0) / 60000 - T0, 2 ** 24), secs: s.secs || 0, earned: s.earned || 0, lv: s.lv || 0, hero: HERO.includes(s.hero) ? s.hero : 'pun', here: 1, me }; };
 export const mine = () => { const q = current(); return entry(save, q && (q.cloud ? save.nick || tt('ฉัน (ออนไลน์)', 'Me (online)') : q.name), 1); };
 export function board() {

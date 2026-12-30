@@ -1,4 +1,8 @@
 {"v":1,"list":[
+{"id":"2.2","date":"2026-12-30","need":"krit","title":["เล่นแบบแฟร์ ๆ","Fair play"],"items":[
+["ปิดบั๊กที่ทำให้ได้กิตโดยไม่ต้องเล่นแล้ว แบนเนอร์กิตต้องล็อกอินและต่อเน็ต ผลอัญเชิญเก็บออนไลน์ทันที","The glitches that gave Krit without playing are closed. Krit's banner needs a sign-in and a connection, and every result is stored online at once"],
+["แอดมินดูแลเกมได้แล้ว: เอากิตที่โกงมาออก รีเซ็ต หรือแบนคนโกง","The admin can now take away cheated Krits and reset or ban cheaters"],
+["เปิดเกมสองแท็บพร้อมกัน เซฟใหม่กว่าไม่โดนเซฟเก่าทับแล้ว","With the game open in two tabs, an older save no longer overwrites the newer one"]]},
 {"id":"2.1","date":"2026-12-30","title":["ล็อกอินด้วย Google อย่างเดียว","Google is the only way to sign in"],"items":[
 ["บนเว็บของเกม ล็อกอินด้วย Google อย่างเดียวแล้ว เซฟจะได้ไม่หาย","On the game's website you now sign in with Google only, so accounts can't get lost"],
 ["บัญชีแบบชื่อกับ PIN ที่เคยสร้างไว้ในเครื่อง เปิดได้จากหน้าบัญชี แล้วย้ายเข้า Google ได้เลย","Name and PIN accounts made earlier on a device can be opened on the account screen and moved into Google"]]},

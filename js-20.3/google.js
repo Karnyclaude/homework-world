@@ -22,10 +22,13 @@ export async function signIn(fake) { const { U } = lib; if (fake && local && cfg
 export const signOut = () => auth ? lib.U.signOut(auth) : Promise.resolve();
 // the save: one document per player. The time of the last change tells when another device has saved in between
 const ref = () => lib.F.doc(base, 'saves', auth.currentUser.uid), open = s => { try { const d = s.exists() ? JSON.parse(s.data().data) : null; return d && d.v === 1 ? d : null; } catch (e) { return null; } };
-const pack = s => ({ v: 1, at: Math.round(s.at || Date.now()), lv: Math.round(s.lv || 0), data: JSON.stringify(s) });
+// n: summons made, s: season, m: the last thing the admin did to this save. The rules check them, so an old save can't be put back. legacy: rules from before that don't know these fields
+let legacy = false; export const old = () => legacy;
+const pack = s => ({ v: 1, at: Math.round(s.at || Date.now()), lv: Math.round(s.lv || 0), data: JSON.stringify(s), ...(legacy ? {} : { n: Math.round((s.pulls || 0) + (s.spins || 0)), s: s.ss || 0, m: s.mo || 0 }) });
 export const read = async () => open(await lib.F.getDoc(ref()));
 // writes the save, unless another device has saved in between: then that save is given back and nothing is written. mine: the times of the saves this device knows
-export const write = (s, mine) => lib.F.runTransaction(base, async t => { const r = ref(), d = open(await t.get(r)); if (mine && d && !mine.has(d.at || 0)) return d; t.set(r, pack(s)); return null; });
+// alive: false once the game has given up on this write, so that a later try can't store it after all
+export const write = (s, mine, alive) => lib.F.runTransaction(base, async t => { const r = ref(), d = open(await t.get(r)); if (alive && !alive()) throw Error('given up'); if (mine && d && !mine.has(d.at || 0)) return d; t.set(r, pack(s)); return null; });
 export async function erase() { await dropLine().catch(() => { }); await lib.F.deleteDoc(ref()); try { await lib.U.deleteUser(auth.currentUser); } catch (e) { await signOut(); } }
 
 // ---- what the players share: letters from the admin and the leaderboard. Who may do what is decided by firestore.rules, not here ----
@@ -45,6 +48,15 @@ export function store() {
     }; }
   };
 }
+// ---- moderation. standing: the season, and what the admin did to the player who is signed in ----
+const int = v => Math.max(0, Math.floor(Number(v)) || 0), denied = e => /permission/i.test(String(e?.code || '')), mark = d => { const q = d?.data?.() || {}; return { m: int(q.m), ban: q.ban === true, why: String(q.why || '').slice(0, 160), acts: (Array.isArray(q.acts) ? q.acts : []).map(a => ({ m: int(a?.m), k: String(a?.k || ''), why: String(a?.why || '').slice(0, 160), at: int(a?.at) })) }; };
+export async function standing() { const F = lib.F, st = { season: 0, m: 0, ban: false, why: '', acts: [] }; try { const d = await F.getDoc(F.doc(base, 'state', 'game')); legacy = false; if (d.exists()) st.season = int(d.data().season); } catch (e) { if (!denied(e)) throw e; legacy = true; return st; } const u = auth.currentUser; return u ? { ...st, ...mark(await F.getDoc(F.doc(base, 'mods', u.uid))) } : st; }
+// the admin's side: 100 saves at a time, the newest first
+export async function people(after) { const F = lib.F, r = await F.getDocs(F.query(F.collection(base, 'saves'), F.orderBy('at', 'desc'), ...(after ? [F.startAfter(after)] : []), F.limit(100))); return { list: r.docs.map(d => ({ uid: d.id, s: open(d) })).filter(q => q.s), last: r.docs.length === 100 ? r.docs[99] : null }; }
+export async function marks() { const r = await lib.F.getDocs(lib.F.collection(base, 'mods')); return new Map(r.docs.map(d => [d.id, mark(d)])); }
+// k: krit (take Krit away), reset (back to 0), ban, unban
+export const punish = (uid, k, why = '') => lib.F.runTransaction(base, async t => { const r = lib.F.doc(base, 'mods', uid), q = mark(await t.get(r)); if (k === 'ban' || k === 'unban') { q.ban = k === 'ban'; q.why = q.ban ? why : ''; } else { q.m++; q.acts = [...q.acts, { m: q.m, k, why, at: Date.now() }].slice(-20); } t.set(r, q); return q; });
+export async function startOver() { const F = lib.F, n = await F.runTransaction(base, async t => { const r = F.doc(base, 'state', 'game'), d = await t.get(r), s = (d.exists() ? int(d.data().season) : 0) + 1; t.set(r, { season: s, at: Date.now() }); return s; }); for (let i = 0; i < 20; i++) { const r = await F.getDocs(F.query(F.collection(base, 'board'), F.limit(100))); await Promise.all(r.docs.map(d => F.deleteDoc(d.ref))); if (r.docs.length < 100) break; } return n; }
 export const board = async () => { const F = lib.F, get = k => F.getDocs(F.query(F.collection(base, 'board'), F.orderBy(k, 'desc'), F.limit(50))), all = new Map(), me = auth.currentUser.uid; for (const s of await Promise.all([get('secs'), get('earned')])) for (const d of s.docs) if (d.id !== me) all.set(d.id, { ...d.data(), uid: d.id }); return [...all.values()]; };
 export const putLine = e => lib.F.setDoc(lib.F.doc(base, 'board', auth.currentUser.uid), { name: e.name.slice(0, 16), hero: e.hero, lv: Math.round(e.lv), secs: Math.round(e.secs), earned: Math.round(e.earned), at: lib.F.serverTimestamp() });
 export const dropLine = uid => lib.F.deleteDoc(lib.F.doc(base, 'board', uid || auth.currentUser.uid));

@@ -26,10 +26,10 @@ export const picture = h => `assets/${dress(h.id) ? SKINS[dress(h.id)].model : h
 export function wear(h, id) { save.wear = { ...save.wear }; if (id && owned(id) && SKINS[id].hero === h) save.wear[h] = id; else delete save.wear[h]; store(); emit('skin', h); }
 export function give(id, n = 1) { if (!SKINS[id]) return false; save.skins = { ...save.skins, [id]: Math.min(999, owned(id) + int(n, 999)) }; store(); emit('bag'); return true; }
 // one copy always stays: only extra ones can be sold
-export function sell(id, n = 1) { const k = Math.min(int(n, 999), owned(id) - 1); if (k < 1) return 0; save.skins = { ...save.skins, [id]: owned(id) - k }; const c = k * SKINS[id].sell; save.coins = int((save.coins || 0) + c); store(); emit('bag'); return c; }
+export function sell(id, n = 1) { const k = Math.min(int(n, 999), owned(id) - 1); if (k < 1) return 0; save.skins = { ...save.skins, [id]: owned(id) - k }; const c = k * SKINS[id].sell; save.coins = int((save.coins || 0) + c); save.extra = (save.extra || 0) + c; store(); emit('bag'); return c; }
 export const coins = () => int(save.coins); // play: coins that were earned by playing count for the leaderboard; gifts and tickets that were sold do not
-export function addCoins(n, play = true) { n = Math.round(n); save.coins = int(coins() + n); if (play && n > 0) save.earned = Math.min(1e8, (save.earned || 0) + n); emit('bag'); }
-export const pay = n => { if (coins() < n) return false; save.coins = coins() - n; return true; };
+export function addCoins(n, play = true) { n = Math.round(n); save.coins = int(coins() + n); if (!play) save.extra = (save.extra || 0) + n; if (play && n > 0) save.earned = Math.min(1e8, (save.earned || 0) + n); emit('bag'); }
+export const pay = n => { if (coins() < n) return false; save.coins = coins() - n; save.paid = (save.paid || 0) + n; return true; };
 // a fair number from 0 to 100, from the browser's own random source
 export const dice = () => { const a = new Uint32Array(2); crypto.getRandomValues(a); return (a[0] * 2 ** 21 + (a[1] >>> 11)) / 2 ** 53 * 100; };
 export function roll(d = dice(), set = 1) { const L = inSet(set); for (const id of L) { if (d < SKINS[id].odds) return id; d -= SKINS[id].odds; } return L[L.length - 1]; }

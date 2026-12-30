@@ -3,6 +3,7 @@ import { G, thing, prop, loadModel, MODELS } from './gfx.js';
 import { V, Bag, sph, cyl, cone, torus, tube, box, M4 } from './shape.js';
 import { S } from './state.js';
 import { W, floor, h, clearSpot } from './world.js';
+import { clock } from './release.js';
 import { save, store, tt, emit, on, cl, mix, rnd, turn, rng, PI, TAU } from './util.js';
 import { burst, wave, spark, dust, num } from './fx.js';
 import { CAMPS, spawn, remove, lvFor } from './enemies.js';
@@ -88,9 +89,9 @@ export function spotOf(q) { if (!q.main) { const s = state(q); if (s !== 'on') {
 export const lineOf = q => { const s = state(q); if (s === 'ready') { const n = S.npcs.find(n => n.id === q.id); return tt('กลับไปหา ', 'Go back to ') + tt(n.name.th, n.name.en); } const c = q.k === 'bounce' ? S.combo || 0 : count(q); return tt(...q.do) + (q.k === 'find' && s === 'on' ? ' · ' + tt(...q.clue[Math.min(c, q.n - 1)]) : '') + (q.n > 1 ? ` ${Math.min(c, q.n)}/${q.n}` : ''); };
 
 // ---- daily homework: three small tasks, new ones every day ----
-export const today = () => { const d = new Date(); return Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 864e5); };
+export const today = () => { const d = new Date(clock()); return Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 864e5); };
 let talked = new Set();
-export function daily() { const d = today(); if (save.day?.d !== d) { save.day = { d, p: [0, 0, 0], got: 0 }; talked = new Set(); } const r = rng(d * 7919 + 13); return DAILY.map((L, i) => { const q = L[Math.floor(r() * L.length)]; return { ...q, i, done: Math.min(save.day.p[i], q.n), ok: !!(save.day.got >> i & 1) }; }); }
+export function daily() { const d = today(); if (save.day?.d > d) save.day.d = d; /* a clock that was ahead: no second set of homework for the same day */ if (save.day?.d !== d) { save.day = { d, p: [0, 0, 0], got: 0 }; talked = new Set(); } const r = rng(d * 7919 + 13); return DAILY.map((L, i) => { const q = L[Math.floor(r() * L.length)]; return { ...q, i, done: Math.min(save.day.p[i], q.n), ok: !!(save.day.got >> i & 1) }; }); }
 function day(k, type, by = 1) { if (S.screen !== 'play' || S.arena || W.practice || !openJobs()) return; let hit = false; for (const q of daily()) { if (q.ok || q.k !== k || q.type && q.type !== type) continue; hit = true; save.day.p[q.i] += by; if (save.day.p[q.i] < q.n) continue; save.day.got |= 1 << q.i; pay(DAYPAY.one); S.me.xp(Math.round(need(S.me.lv) * .35 + 15)); emit('toast', tt(`การบ้านวันนี้เสร็จหนึ่งข้อ +${DAYPAY.one}`, `Daily homework done: +${DAYPAY.one}`)); sfx('chime', { v: .6 }); if ((save.day.got & 7) === 7) { save.day.got |= 8; setTimeout(() => { pay(DAYPAY.all); emit('banner', tt('การบ้านวันนี้ครบแล้ว!', 'All of today\'s homework!'), `+${DAYPAY.all} ${tt('เหรียญ', 'coins')}`); sfx('fanfare', { v: .5 }); store(); }, 1500); } } if (hit) { store(); emit('day'); } }
 on('kill', e => { if (W.practice || S.arena) return; day('kill', e.type); if (e.T.elite) day('elite'); for (const q of active()) if (q.k === 'kill' && state(q) === 'on' && q.type === e.type) add(q); });
 on('cast', () => day('skill')); on('camp', () => day('camp')); on('fan', () => day('fan')); on('boat', () => day('boat')); on('bounce', () => { S.combo = (S.combo || 0) + 1; day('bounce'); const q = active().find(q => q.k === 'bounce' && state(q) === 'on'); if (q) { num(tmp.copy(S.me.pos).setY(S.me.pos.y + 6), `${Math.min(S.combo, q.n)}/${q.n}`, 'block big'); emit('quest'); } });
