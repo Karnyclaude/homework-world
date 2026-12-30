@@ -19,10 +19,10 @@ import { save, cl, mix, eo, back, PI, TAU, rnd, pick, tt } from '../util.js';
 const tmp = V(), t2 = V(), t3 = V(), PK = '#ff7ab8', RED = '#ff5a4d', INK = [GOLD, CY, '#ffffff'];
 // ---- the numbers (easy to tune). Damage is a multiple of the attack stat ----
 export const N = {
-  atkTime: .6, reach: 20, combo: { emc: .95, pyth: .95, quad: 1.5, splash: .9, radius: 6 },
-  calc: { n: 10, dmg: .9, buff: 2, time: 10, cd: 10, range: 42 }, // buff 2 = +200%
-  pawn: { dmg: 20, radius: 15, cd: 25, range: 48 }, // 20 = 2000%
-  realm: { time: 90, tick: 5, every: 1, buff: 30, cd: 180, range: 36, m1: 1.35, wide: 6.4, len: 34, // tick 5 = 500%, buff 30 = +3000%
+  atkTime: .6, reach: 20, combo: { emc: 2.85, pyth: 2.85, quad: 4.5, splash: 2.7, radius: 6 }, // three times as strong as at first
+  calc: { n: 10, dmg: .9, buff: 2, time: 10, cd: 5, range: 42 }, // buff 2 = +200%
+  pawn: { dmg: 20, radius: 15, cd: 10, range: 48 }, // 20 = 2000%
+  realm: { time: 90, tick: 5, every: 1, buff: 30, cd: 180, range: 36, m1: 4.05, wide: 6.4, len: 34, // tick 5 = 500%, buff 30 = +3000%
     root: { dmg: 2.5, stun: 2.5, radius: 8, cd: 5, range: 44 }, loop: { dmg: .5, every: .2, time: 4, radius: 4.4, cd: 9, range: 44 }, zero: { dmg: 12, pull: 1.6, cd: 18, range: 60 } }
 };
 const later = Later(), bits = Bits(), fly = {}, D = { d: .42 }; const kind = k => fly[k] ||= Shots(() => eqGeo(k, D), k === 'quad' ? 5 : 8);

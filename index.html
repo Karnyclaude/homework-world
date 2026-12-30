@@ -9,8 +9,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1d2a52">
 <meta name="release" content="krit">
-<link rel="stylesheet" href="css-20.4/game.css">
-<script type="importmap">{"imports":{"three":"./js-20.4/lib/three.module.min.js"}}</script>
+<link rel="stylesheet" href="css-20.5/game.css">
+<script type="importmap">{"imports":{"three":"./js-20.5/lib/three.module.min.js"}}</script>
 </head>
 <body>
 <canvas id="view" tabindex="-1" aria-label="Game view"></canvas>
@@ -62,8 +62,13 @@
   <p id="mailnote"></p><div id="letters"></div>
 </div></section>
 <section id="admin" class="scr sheet form" hidden><header><h2 data-t="แอดมิน|Admin"></h2><button class="x" data-go="back" aria-label="Back"></button></header><div class="body">
+  <div id="ad-tabs" class="tabrow" role="tablist" hidden><button type="button" role="tab" id="at-p" data-t="ผู้เล่น|Players"></button><button type="button" role="tab" id="at-t" data-t="เสกของและจดหมาย|Items and mail"></button></div>
+  <div id="ad-p" class="pane" hidden>
+  <div id="ad-people" class="box" hidden><div class="pphead"><h3 data-t="ผู้เล่นที่ล็อกอิน|Players who signed in"></h3><button type="button" id="pp-load" data-t="โหลดใหม่|Reload"></button></div><div id="pp-tabs" role="tablist"></div><label for="pp-find"><span data-t="หาจากชื่อ อีเมล หรือ ID|Find by name, email or ID"></span><input id="pp-find" type="search" maxlength="24" autocomplete="off" autocapitalize="off" spellcheck="false"></label><p id="pp-note" role="status"></p><ul id="pp-list"></ul><button type="button" id="pp-more" hidden data-t="โหลดเพิ่ม|Load more"></button></div>
+  <form id="ad-over" class="box danger" autocomplete="off" hidden><h3 data-t="เริ่มเกมใหม่ทั้งหมด|Start the whole game over"></h3><p data-t="ทุกคนกลับไปเริ่มจาก 0 รวมทั้งคุณด้วย เลเวล เหรียญ สกิน ตัวละคร และกระดานอันดับหายหมด เอาคืนไม่ได้ พิมพ์ RESET เพื่อยืนยัน|Everyone goes back to 0, you included. Levels, coins, skins, characters and the leaderboard are gone for good. Type RESET to confirm."></p><div class="codeline"><input id="ov-in" type="text" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="RESET" aria-label="RESET"><button type="submit" id="ov-go" data-t="รีเซ็ตทุกคน|Reset everyone" disabled></button></div><p id="ov-msg" role="status"></p></form>
+  </div>
+  <div id="ad-t" class="pane">
   <div id="ad-rel" class="box"></div>
-  <div id="ad-people" class="box" hidden><div class="pphead"><h3 data-t="ผู้เล่น|Players"></h3><button type="button" id="pp-load" data-t="โหลดใหม่|Reload"></button></div><div id="pp-tabs" role="tablist"></div><label for="pp-find"><span data-t="หาจากชื่อหรือ ID|Find by name or ID"></span><input id="pp-find" type="search" maxlength="24" autocomplete="off" autocapitalize="off" spellcheck="false"></label><p id="pp-note" role="status"></p><ul id="pp-list"></ul><button type="button" id="pp-more" hidden data-t="โหลดเพิ่ม|Load more"></button></div>
   <form id="ad-cmd" class="box dark" autocomplete="off"><h3 data-t="คำสั่ง|Commands"></h3><pre id="ad-log" role="log"></pre><div class="codeline"><input id="ad-line" type="text" maxlength="400" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="/skin wemmbu" aria-label="Command"><button type="submit" id="ad-run" data-t="สั่ง|Run"></button></div></form>
   <div class="box"><h3 data-t="เสกสกินให้ตัวเอง|Spawn a skin for yourself"></h3><div id="ad-spawn"></div><h3 data-t="เสกตั๋วตัวละครให้ตัวเอง|Spawn a character ticket for yourself"></h3><div id="ad-ticks"></div></div>
   <form id="ad-mail" class="box" autocomplete="off"><h3 data-t="ส่งจดหมาย|Send mail"></h3><div id="ad-friends"></div>
@@ -74,7 +79,7 @@
     <p id="ad-note"></p>
     <div id="ad-codebox" class="codeline" hidden><output id="ad-code"></output><button type="button" id="ad-codecopy" data-t="ก็อป|Copy"></button></div></form>
   <div class="box"><h3 data-t="ที่ส่งไปแล้ว|Sent so far"></h3><div id="ad-sent"></div></div>
-  <form id="ad-over" class="box danger" autocomplete="off" hidden><h3 data-t="เริ่มเกมใหม่ทั้งหมด|Start the whole game over"></h3><p data-t="ทุกคนกลับไปเริ่มจาก 0 รวมทั้งคุณด้วย เลเวล เหรียญ สกิน ตัวละคร และกระดานอันดับหายหมด เอาคืนไม่ได้ พิมพ์ RESET เพื่อยืนยัน|Everyone goes back to 0, you included. Levels, coins, skins, characters and the leaderboard are gone for good. Type RESET to confirm."></p><div class="codeline"><input id="ov-in" type="text" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="RESET" aria-label="RESET"><button type="submit" id="ov-go" data-t="รีเซ็ตทุกคน|Reset everyone" disabled></button></div><p id="ov-msg" role="status"></p></form>
+  </div>
 </div></section>
 <section id="rank" class="scr sheet form" hidden><header><h2 data-t="อันดับผู้เล่น|Leaderboard"></h2><button class="x" data-go="back" aria-label="Back"></button></header><div class="body">
   <div id="ranktabs" class="tabrow" role="tablist"><button type="button" role="tab" id="r-secs" aria-controls="ranks" data-t="เวลาในเกม|Time in game"></button><button type="button" role="tab" id="r-earned" aria-controls="ranks" data-t="เหรียญที่หาได้ทั้งหมด|Boy coins earned"></button></div>
@@ -127,7 +132,7 @@
 <div id="fry" hidden><button class="x" id="fry-x" aria-label="Stop cooking"></button><div id="fry-play"><p id="fry-what"></p><div id="dial"></div><p id="fry-tip"></p></div><div id="fry-end" hidden></div></div>
 <div id="talk" hidden><i aria-hidden="true"></i><b></b><p></p><div></div></div>
 <div id="bossin" aria-hidden="true"><b></b><span></span></div><div id="banner"></div><div id="toast" role="status"></div><div id="bark"></div><small id="fps"></small>
-<script type="module" src="js-20.4/main.js"></script>
+<script type="module" src="js-20.5/main.js"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>

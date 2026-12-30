@@ -29,7 +29,7 @@ export const DEF_SET = { lang: dev, gfx: 'auto', music: .6, sfx: .8, voice: 1, c
 export let season = 0; try { season = Math.max(0, Math.floor(Number(JSON.parse(localStorage.getItem(KEY + '-season')))) || 0); } catch (e) { /* the first one */ }
 const NEW = () => ({ v: 1, hero: 'pun', lv: 0, xp: 0, pencils: [], chests: [], way: ['school'], quest: 0, qn: 0, pos: null, bosses: {}, kills: 0, time: .32, intro: false, coins: 0, skins: {}, wear: {}, tickets: {}, heroes: {}, pity: 0, pid: '', got: [], codes: [], gifts: [], side: {}, bits: {}, track: '', day: null, bag: {}, seen: {}, meal: '', cook: {}, beat: {}, claim: {}, secs: 0, earned: 0, pulls: 0, spins: 0, paid: 0, extra: 0, k0: 0, kr: [], ss: season, mo: 0 }); // side: jobs for friends, bits: what was already collected for them, track: the job you follow, day: today's homework · got: letters already opened, codes: gift codes already used
 // secs: time played, earned: every boy coin ever earned by playing (both are for the leaderboard)
-// what the admin looks at: pulls and spins: summons made, paid: coins spent, extra: coins from gifts and sold things, k0: what was there before these were counted, kr: how Krit came, ss: season, mo: the last thing the admin did to this save
+// what the admin looks at: pulls and spins: summons made, paid: coins spent, extra: coins from gifts and sold things, k0: what was there before these were counted, kr: how Krit came, ss: season, mo: the last thing the admin did to this save, g: the Google account (n name, e email, t first sign-in), only for the admin's list
 // bag: { item: how many }, seen: items you ever had, meal: the food on the quick button, cook: { dish: [times, perfect] }, beat: { monster: how many }, claim: rewards already taken from the quest book
 export let save = NEW(), set = { ...DEF_SET };
 export const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
@@ -51,9 +51,9 @@ export const peek = id => fit(read(slot(id)));
 export const dropSlot = id => { try { localStorage.removeItem(slot(id)); } catch (e) { /* nothing stored */ } };
 export const played = a => !!a && !!(a.lv || a.xp || a.quest || a.chests?.length || a.pencils?.length || a.kills || a.coins || Object.keys(a.skins || {}).length || Object.keys(a.tickets || {}).length || Object.keys(a.heroes || {}).length || Object.keys(a.side || {}).length || Object.keys(a.bag || {}).length || Object.keys(a.cook || {}).length);
 export const storeSet = () => { try { localStorage.setItem(KEY + '-set', JSON.stringify(set)); } catch (e) { /* private mode: settings last until the page closes */ } };
-export const resetSave = () => { const { pid, secs, earned, pulls, spins, paid, extra, ss, mo, got, codes, upto } = save; save = { ...NEW(), pid, secs, earned, pulls, spins, paid, extra, ss, mo, got, codes, upto }; save.k0 = start0(save); store(true); };
+export const resetSave = () => { const { pid, g, secs, earned, pulls, spins, paid, extra, ss, mo, got, codes, upto } = save; save = { ...NEW(), pid, ...(g ? { g } : {}), secs, earned, pulls, spins, paid, extra, ss, mo, got, codes, upto }; save.k0 = start0(save); store(true); };
 // back to 0 by the admin: only the address, the name and which gifts were opened stay
-export const blank = s => ({ ...NEW(), hero: 'pun', mo: s.mo || 0, ...(s.pid ? { pid: s.pid } : {}), ...(s.nick ? { nick: s.nick } : {}), got: s.got || [], codes: s.codes || [], ...(s.upto ? { upto: s.upto } : {}) });
+export const blank = s => ({ ...NEW(), hero: 'pun', mo: s.mo || 0, ...(s.pid ? { pid: s.pid } : {}), ...(s.nick ? { nick: s.nick } : {}), ...(s.g ? { g: s.g } : {}), got: s.got || [], codes: s.codes || [], ...(s.upto ? { upto: s.upto } : {}) });
 // a new season: every save on this device from an earlier one goes. true if there was progress
 export function newSeason(n) {
   if (!(n > season)) return false; season = n; write(KEY + '-season', n); let had = played(save) && (save.ss || 0) < n; for (const id of ['', ...acc.list.map(q => q.id)]) { const s = read(slot(id)); if (id === acc.cur || !s || (s.ss || 0) >= n) continue; had ||= played(s); dropSlot(id); }
