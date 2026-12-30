@@ -29,8 +29,8 @@ export const write = (s, mine) => lib.F.runTransaction(base, async t => { const 
 export async function erase() { await dropLine().catch(() => { }); await lib.F.deleteDoc(ref()); try { await lib.U.deleteUser(auth.currentUser); } catch (e) { await signOut(); } }
 
 // ---- what the players share: letters from the admin and the leaderboard. Who may do what is decided by firestore.rules, not here ----
-// the admin is whoever has a document in "admins"; that is made by hand in the Firebase console
-export async function isAdmin() { try { return (await lib.F.getDoc(lib.F.doc(base, 'admins', auth.currentUser.uid))).exists(); } catch (e) { return false; } }
+// the admin is whoever the rules name, or whoever has a document in "admins" (made by hand in the Firebase console)
+export async function isAdmin() { try { await lib.F.getDoc(lib.F.doc(base, 'adm', 'book')); return true; } catch (e) { return false; } } // the rules let only the admin read this one
 // the same few calls as the store of the Claude version, so mail.js works with both. Letters are looked for every three minutes
 export function store() {
   const F = lib.F, D = (...p) => F.doc(base, ...p), box = to => to === '*' ? 'all' : to, L = to => F.collection(base, 'mail', box(to), 'letters'), all = new Set(), snap = (id, d) => ({ id, exists: !!d, data: () => d, metadata: {} });

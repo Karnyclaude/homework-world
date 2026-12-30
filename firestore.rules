@@ -1,26 +1,49 @@
+// Before you publish these rules, put the User UID of the admin (Firebase, Authentication, Users) in place of ADMIN_UID
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // The admin of the game
+    function admin() { return request.auth != null && (request.auth.uid == 'ADMIN_UID' || exists(/databases/$(database)/documents/admins/$(request.auth.uid))); }
     function me(uid) { return request.auth != null && request.auth.uid == uid; }
-    function admin() { return request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
     function number(v, top) { return v is int && v >= 0 && v <= top; }
 
-    // The save of a player: only that player can see, change or delete it.
-    match /saves/{uid} {
-      allow read, delete: if me(uid);
-      allow create, update: if me(uid)
-        && request.resource.data.keys().hasOnly(['v', 'at', 'lv', 'data'])
-        && request.resource.data.at is int
-        && number(request.resource.data.lv, 500)
-        && request.resource.data.data is string
-        && request.resource.data.data.size() < 100000;
+    // season: how often the game was started over for everyone. mods: what the admin did to one player
+    function season() { return exists(/databases/$(database)/documents/state/game) ? get(/databases/$(database)/documents/state/game).data.get('season', 0) : 0; }
+    function marked(uid) { return exists(/databases/$(database)/documents/mods/$(uid)); }
+    function mods(uid) { return get(/databases/$(database)/documents/mods/$(uid)).data; }
+    function step(uid) { return marked(uid) ? mods(uid).get('m', 0) : 0; }
+    function banned(uid) { return marked(uid) && mods(uid).get('ban', false) == true; }
+
+    // A summon that was made can't be undone by putting an older save back (n counts the summons)
+    function forward() {
+      let a = request.resource.data;
+      let b = resource.data;
+      return a.get('s', 0) > b.get('s', 0) || a.get('m', 0) > b.get('m', 0) || a.get('n', 0) >= b.get('n', 0);
     }
 
-    // The leaderboard: signed-in players can see it, each player writes only their own line.
+    // The save of a player: only that player can change it, and the admin can look at it
+    match /saves/{uid} {
+      allow get: if me(uid) || admin();
+      allow list: if admin();
+      allow delete: if me(uid) && !banned(uid);
+      allow create, update: if me(uid)
+        && request.resource.data.keys().hasOnly(['v', 'at', 'lv', 'data', 'n', 's', 'm'])
+        && request.resource.data.at is int
+        && number(request.resource.data.lv, 500)
+        && number(request.resource.data.get('n', 0), 100000000)
+        && request.resource.data.data is string
+        && request.resource.data.data.size() < 100000
+        && request.resource.data.get('s', 0) == season()
+        && request.resource.data.get('m', 0) == step(uid)
+        && !banned(uid)
+        && (resource == null || forward());
+    }
+
+    // The leaderboard: signed-in players can see it, each player writes only their own line
     match /board/{uid} {
       allow read: if request.auth != null;
       allow delete: if me(uid) || admin();
-      allow create, update: if me(uid)
+      allow create, update: if me(uid) && !banned(uid)
         && request.resource.data.keys().hasOnly(['name', 'hero', 'lv', 'secs', 'earned', 'at'])
         && request.resource.data.name is string && request.resource.data.name.size() <= 16
         && request.resource.data.hero is string && request.resource.data.hero.size() <= 12
@@ -30,13 +53,23 @@ service cloud.firestore {
         && request.resource.data.at == request.time;
     }
 
-    // Letters from the admin to a player address (or to "all").
+    // Letters from the admin to a player address (or to "all")
     match /mail/{to}/letters/{id} {
       allow read: if request.auth != null;
       allow write: if admin();
     }
 
-    // The admin's own notes. Admins are added by hand in the Firebase console, never from the game.
+    // Moderation: only the admin can write here
+    match /mods/{uid} {
+      allow get: if me(uid) || admin();
+      allow list, write: if admin();
+    }
+    match /state/{doc} {
+      allow get: if true;
+      allow write: if admin();
+    }
+
+    // The admin's own notes
     match /adm/{doc} { allow read, write: if admin(); }
     match /admins/{uid} { allow get: if me(uid); }
   }
