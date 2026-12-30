@@ -263,8 +263,8 @@ export const CAMPS = [
 // a teacher who knocked you out, or whom you ran away from, stays as tired as he was for five minutes: come back and go on
 const REST = 300e3, AWAY = 240e3; let lastTired = null;
 // the save remembers who is beaten or hurt, by the real clock: opening the page again brings nobody back early
-const nap = (k, o) => { const r = {}, t = Date.now(); for (const [q, v] of Object.entries(save.rest || {})) if (q !== k && v && Math.max(v.back || 0, v.until || 0) > t) r[q] = v; if (o) r[k] = o; save.rest = r; };
-const still = (k, f, max) => { const v = save.rest?.[k], t = Date.now(), d = (Number(v?.[f]) || 0) - t; if (d <= 0) return 0; if (d > max) { v[f] = t + max; return max; } return d; }; // a clock that was put back can't make it longer
+export const nap = (k, o) => { const r = {}, t = Date.now(); for (const [q, v] of Object.entries(save.rest || {})) if (q !== k && v && Math.max(v.back || 0, v.until || 0) > t) r[q] = v; if (o) r[k] = o; save.rest = r; };
+export const still = (k, f, max) => { const v = save.rest?.[k], t = Date.now(), d = (Number(v?.[f]) || 0) - t; if (d <= 0) return 0; if (d > max) { v[f] = t + max; return max; } return d; }; // a clock that was put back can't make it longer
 export const awayFor = type => still(type, 'back', AWAY);
 // now: in the middle of the fight, twice a second
 const keepHurt = (e, now) => { if (S.arena || W.practice || e.T.cure || !BOSSES.some(b => b.type === e.type)) { if (!now) e.hp = e.max; return; } const left = Math.min(e.stage > 1 ? .999 : 1, health(e)); nap(e.type, left < 1 ? { left: +left.toFixed(4), stage: e.stage, until: Date.now() + REST } : null); if (!now) lastTired = left < 1 ? { type: e.type, left, stage: e.stage, at: Date.now() } : null; };
