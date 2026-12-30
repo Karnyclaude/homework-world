@@ -41,7 +41,7 @@ export const DISH = {
   burnt: { th: 'ก้อนไหม้ปริศนา', en: 'Mystery burnt lump', c: '#4a4152', need: null, heal: .12, sell: 1, say: ['ไม่มีใครกล้าถามว่าเดิมมันคืออะไร', 'Nobody dares ask what it used to be.'] }
 };
 // the order of the pictures in assets/foes.webp and of the save code: new ones go at the end
-export const FOES = ['slime', 'ball', 'knight', 'lancer', 'beaker', 'golem', 'jelly', 'floss', 'king', 'boy', 'wit', 'tome', 'bulb', 'prof', 'piggy', 'john'];
+export const FOES = ['slime', 'ball', 'knight', 'lancer', 'beaker', 'golem', 'jelly', 'floss', 'king', 'boy', 'wit', 'tome', 'bulb', 'prof', 'piggy', 'john', 'eraser', 'clock', 'stapler', 'paint', 'magnet', 'ghost', 'donut', 'crab', 'calc', 'hilite', 'xlet', 'cell', 'helix', 'seq'];
 export const COOKS = Object.keys(DISH).filter(k => DISH[k].need);
 export const good = id => ITEMS[id] || DISH[id], label = id => tt(good(id).th, good(id).en);
 export const ORDER = [...Object.keys(ITEMS), ...Object.keys(DISH)]; // the order of the icons and of the save code: new things go at the end
@@ -51,7 +51,9 @@ export const DROPS = {
   knight: { meat: 5, rice: 3, chili: 2, sugar: 1, star: .7 }, lancer: { chili: 4, shrimp: 4, herb: 2, lime: 2, star: .5 }, beaker: { lime: 4, shrimp: 4, chili: 3, star: .5 },
   golem: { meat: 4, mango: 4, rice: 2, star: 2 }, jelly: { jelly: 5, coco: 3, sugar: 2, mango: 1, star: .3 }, floss: { sugar: 5, flour: 4, coco: 2, mango: 2, star: .3 },
   king: { jelly: 4, mango: 3, coco: 3, star: 2 }, boy: { meat: 3, rice: 3, egg: 2, star: 3 }, wit: { shrimp: 3, lime: 3, mango: 2, star: 3 },
-  tome: { noodle: 4, rice: 3, egg: 3, star: .4 }, bulb: { lime: 4, sugar: 3, chili: 3, star: .4 }, prof: { meat: 4, mango: 3, herb: 3, star: 3 }, piggy: { rice: 2, sugar: 2, coco: 2 }, john: { star: 8, meat: 2, mango: 2 }
+  tome: { noodle: 4, rice: 3, egg: 3, star: .4 }, bulb: { lime: 4, sugar: 3, chili: 3, star: .4 }, prof: { meat: 4, mango: 3, herb: 3, star: 3 }, piggy: { rice: 2, sugar: 2, coco: 2 }, john: { star: 8, meat: 2, mango: 2 },
+  eraser: { flour: 4, sugar: 3, egg: 3, star: .3 }, clock: { egg: 4, noodle: 3, rice: 3, star: .5 }, stapler: { meat: 4, chili: 3, noodle: 3, star: .5 }, paint: { mango: 4, lime: 3, chili: 3, star: .5 }, magnet: { meat: 3, shrimp: 4, chili: 3, star: .7 }, ghost: { rice: 3, herb: 4, noodle: 3, star: .7 },
+  donut: { flour: 5, sugar: 5, egg: 2, star: .4 }, crab: { shrimp: 5, coco: 5, flour: 2, star: .4 }, calc: { noodle: 3, egg: 3, meat: 3, star: .5 }, hilite: { lime: 4, mango: 4, herb: 2, star: .5 }, xlet: { herb: 3, lime: 3, shrimp: 3, star: .8 }, cell: { jelly: 4, coco: 3, egg: 3, star: .5 }, helix: { mango: 3, shrimp: 3, meat: 3, star: 4 }, seq: { meat: 2, mango: 2, star: 6 }
 };
 export const PRIZE = { boy: 'redpen', wit: 'tube', king: 'crown' /*, new prizes: as an item in ITEMS first */ }; // always in there
 export const roll = t => { let n = 0; for (const k in t) n += t[k]; n *= Math.random(); for (const k in t) if ((n -= t[k]) < 0) return k; return Object.keys(t)[0]; };

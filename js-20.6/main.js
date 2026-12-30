@@ -31,6 +31,8 @@ import * as goods from './goods.js';
 import { V } from './shape.js';
 import { updateFarm, farm, farmTest, startRush } from './harvest.js';
 import './cramfoes.js';
+import './schoolfoes.js';
+import './labfoes.js';
 import { updateJohn, hideJohn, johnTest } from './john.js';
 const $ = ui.$, bar = (k, s) => { $('#loadbar').style.width = Math.round(k * 100) + '%'; if (s) $('#loadmsg').textContent = s; };
 // ---- the character you play ----
