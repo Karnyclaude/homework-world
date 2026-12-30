@@ -12,6 +12,6 @@ import krit from './krit.js';
 import alex from './alex.js';
 import pan from './pan.js';
 import namo from './namo.js';
-import karn from './karn.js';
-export const HEROES = [pun, paen, prize, jai, yong, thun, ari, xinn, nn, krit, alex, pan, namo, karn];
+import karn, { karnx } from './karn.js';
+export const HEROES = [pun, paen, prize, jai, yong, thun, ari, xinn, nn, krit, alex, pan, namo, karn, karnx];
 export const hero = id => HEROES.find(h => h.id === id && h.ready) || pun;

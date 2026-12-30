@@ -21,10 +21,12 @@
     row.addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); step(e.key === 'ArrowRight' ? 1 : -1); } });
   }
 
-  // the limited banner counts down to its last minute
-  const left = document.getElementById('left'), say = (en, th) => { $('[lang=en]', left)[0].textContent = en; $('[lang=th]', left)[0].textContent = th; };
-  const count = () => { const m = Math.ceil((Date.parse(left.dataset.end) - Date.now()) / 6e4), d = Math.floor(m / 1440), h = Math.floor(m / 60) % 24, n = m % 60; if (m <= 0) { say('It is over', 'หมดเขตแล้ว'); clearInterval(tick); } else if (d) say(`${d} d ${h} h left`, `เหลือ ${d} วัน ${h} ชม.`); else say(`${h} h ${n} min left`, `เหลือ ${h} ชม. ${n} นาที`); };
-  const tick = setInterval(count, 2e4); count();
+  // the limited banners count down to their last minute
+  for (const left of $('.num[data-end]')) {
+    const say = (en, th) => { $('[lang=en]', left)[0].textContent = en; $('[lang=th]', left)[0].textContent = th; };
+    const count = () => { const m = Math.ceil((Date.parse(left.dataset.end) - Date.now()) / 6e4), d = Math.floor(m / 1440), h = Math.floor(m / 60) % 24, n = m % 60; if (m <= 0) { say('It is over', 'หมดเขตแล้ว'); clearInterval(tick); } else if (d) say(`${d} d ${h} h left`, `เหลือ ${d} วัน ${h} ชม.`); else say(`${h} h ${n} min left`, `เหลือ ${h} ชม. ${n} นาที`); };
+    const tick = setInterval(count, 2e4); count();
+  }
 
   // a place on the map brings its card into view
   for (const p of $('.pin')) p.addEventListener('click', e => { e.preventDefault(); const li = document.getElementById(p.hash.slice(1)), row = li.parentElement; for (const q of $('.pin')) q.classList.toggle('now', q === p); row.scrollTo({ left: li.offsetLeft - row.offsetLeft - 4, behavior: calm.matches ? 'auto' : 'smooth' }); const r = row.getBoundingClientRect(); if (r.bottom > innerHeight || r.top < 70) row.scrollIntoView({ block: 'end', behavior: calm.matches ? 'auto' : 'smooth' }); });

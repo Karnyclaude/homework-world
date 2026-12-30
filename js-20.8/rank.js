@@ -13,7 +13,7 @@ import { hero } from './heroes/index.js';
 import { sfx } from './audio.js';
 import { $, shown, toast } from './ui.js';
 import { el, pic, coin, comma } from './skinui.js';
-const KEY = 'kruboy-homework-world-board', T0 = Math.floor(Date.UTC(2026, 0, 1) / 60000), HERO = ['pun', 'paen', 'prize', 'jai', 'yong', 'thun', 'ari', 'xinn', 'nn', 'krit', 'alex', 'pan', 'namo', 'karn']; // new ones at the end, never change the order: score codes use it
+const KEY = 'kruboy-homework-world-board', T0 = Math.floor(Date.UTC(2026, 0, 1) / 60000), HERO = ['pun', 'paen', 'prize', 'jai', 'yong', 'thun', 'ari', 'xinn', 'nn', 'krit', 'alex', 'pan', 'namo', 'karn', 'karnx']; // new ones at the end, never change the order: score codes use it
 const int = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v)) || 0));
 
 // ---- score codes ----

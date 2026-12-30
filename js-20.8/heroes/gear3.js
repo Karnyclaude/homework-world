@@ -1,4 +1,4 @@
-// Gear of the /10 characters: the giant cutter, the glue bottle and the red soda, toy planes, and the orbital cannon
+// Gear of the /10 characters: the giant cutter, the glue bottle and the red soda, and the orbital cannon
 import * as THREE from 'three';
 import { Bag, box, cyl, cone, sph, extr, loft, torus, tube, M4 } from '../shape.js';
 import { thing } from '../gfx.js';
@@ -25,15 +25,6 @@ export const soda = () => make(once('soda', b => { b.add(loft([{ y: -.5, rx: .3 
 export const blobGeo = () => once('gblob', b => { b.add(sph(.42, 0, 0, 0, 1, 1, 1.35, 11, 8), '#fdfeff', 2); b.add(sph(.2, .06, .05, -.6, 1, 1, 1.2, 8, 6), '#f0f5ff', 2); b.add(sph(.11, -.06, 0, -.95, 1, 1, 1, 7, 5), '#ffffff', 2); });
 export const dome = () => make(once('gdome', b => { b.add(sph(1, 0, 0, 0, 1, 1, 1, 26, 18), '#fdfeff', 2); for (const [x, y, z, r] of [[-.52, .52, .62, .16], [.6, .3, .68, .1], [.2, .8, .5, .12], [-.75, -.1, .6, .1], [.7, .6, -.3, .14], [-.4, .3, -.85, .15]]) b.add(sph(r, x, y, z, 1, 1, .6, 9, 7), '#ffffff', 3); }), .035);
 export const puddle = () => make(once('gpool', b => { const n = 40, P = []; for (let i = 0; i < n; i++) { const a = i / n * TAU, r = 1 + .06 * Math.sin(a * 5) + .04 * Math.sin(a * 8 + 1); P.push([Math.sin(a) * r, Math.cos(a) * r]); } b.add(extr(P, .02, .012), '#fbfdff', 2, M4(0, 0, 0, -PI / 2)); for (let i = 1; i < 4; i++) b.add(torus(i * .26, .014, 0, 0, 0, 40), i % 2 ? '#dbe7fb' : '#c6d8f5', 0, M4(0, .045, 0, PI / 2)); }), .012, { cast: 0 });
-
-// ---- Karn's toy planes: a small one that crashes, and one big enough to ride. They fly along +z ----
-const body = (b, c1, c2, c3) => {
-  b.add(loft([{ y: -2.3, rx: .16 }, { y: -1.7, rx: .4 }, { y: -.2, rx: .72 }, { y: 1.3, rx: .74 }, { y: 1.9, rx: .6 }], 16), c1, 0, M4(0, 0, 0, PI / 2)); b.add(loft([{ y: 1.86, rx: .62 }, { y: 2.12, rx: .56 }, { y: 2.2, rx: .3 }], 16), c2, 0, M4(0, 0, 0, PI / 2)); b.add(loft([{ y: .98, rx: .75 }, { y: 1.26, rx: .755 }], 16), c3, 0, M4(0, 0, 0, PI / 2));
-  const wing = (w, l, z, y) => { b.add(extr([[-w, -l / 2], [-w + .25, -l / 2 - .12], [w - .25, -l / 2 - .12], [w, -l / 2], [w, l / 2 - .2], [w - .4, l / 2], [-w + .4, l / 2], [-w, l / 2 - .2]], .16, .03), c1, 0, M4(0, y, z, PI / 2)); for (const s of [-1, 1]) b.add(box(.5, .2, l * .96, s * (w - .62), y - .08, z), c2); }; wing(2.9, 1.25, .5, -.14); wing(1.15, .75, -1.85, .12);
-  b.add(extr([[-.45, 0], [.42, 0], [.05, 1.15], [-.4, 1.15]], .14, .02), c2, 0, M4(.07, .22, -1.85, 0, PI / 2)); for (const s of [-1, 1]) { b.add(sph(.15, s * .4, .3, 1.62, 1, 1.3, .7, 8, 6), WH, 3); b.add(sph(.08, s * .42, .3, 1.74, 1, 1.4, .6, 6, 5), DK); } // two eyes, it is a toy
-};
-export const planeGeo = () => once('plane1', b => { body(b, '#ffffff', '#3fa9ff', '#ffd23f'); b.add(sph(.42, 0, .55, .15, 1, .9, 1.4, 12, 8), '#8fe0ff', 3); b.add(cyl(.95, .95, .04, 0, 0, 0, 20), '#dbe8f6', 0, M4(0, 0, 2.34, PI / 2)); b.add(sph(.2, 0, 0, 2.34, 1, 1, 1.3, 9, 7), '#ff5b4d'); });
-export function bigPlane() { const g = make(once('plane2', b => { body(b, '#fdfdff', '#34259a', '#ffd23f'); b.add(loft([{ y: 0, rx: .5, rz: .62 }, { y: .12, rx: .54, rz: .68 }], 18), '#2b2148', 0, M4(0, .6, -.1)); b.add(extr([[-.46, 0], [.46, 0], [.34, .42], [-.34, .42]], .05), '#bfeaff', 3, M4(0, .66, .62, -.45)); const S = Array.from({ length: 10 }, (_, i) => { const a = i / 10 * TAU, r = i % 2 ? .16 : .38; return [Math.sin(a) * r, Math.cos(a) * r]; }); for (const s of [-1, 1]) b.add(extr(S, .04), '#ffd23f', 2, M4(s * 2.1, .06, .5, -PI / 2)); }), .012), p = make(once('prop', b => { for (const a of [0, PI / 2]) b.add(box(2.5, .24, .07, 0, 0, 0), '#ffd23f', 2, M4(0, 0, 0, 0, 0, a)); b.add(sph(.24, 0, 0, .05, 1, 1, 1.4, 10, 8), '#ff5b4d'); }), .012); p.position.set(0, 0, 2.3); g.add(p); g.prop = p; return g; }
 
 // ---- the orbital cannon: it hangs in the sky and looks down (its barrel points along -y) ----
 export function station() {

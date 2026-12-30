@@ -17,16 +17,16 @@ export const int = (v, max = 1e6) => Math.max(0, Math.min(max, Math.floor(Number
 export const owned = id => int(save.skins?.[id], 999);
 export const total = () => IDS.reduce((n, id) => n + owned(id), 0);
 export const extras = () => IDS.reduce((n, id) => n + Math.max(0, owned(id) - 1), 0);
-export const dress = h => { const id = save.wear?.[h]; return id && SKINS[id]?.hero === h && owned(id) ? id : null; }; // what the save says he wears
+// the second version of a character wears the same skins
+const same = h => h === 'karnx' ? 'karn' : h;
+export const dress = h => { h = same(h); const id = save.wear?.[h]; return id && SKINS[id]?.hero === h && owned(id) ? id : null; }; // what the save says he wears
 const bodies = id => [SKINS[id].model, SKINS[id].also].filter(Boolean), there = id => bodies(id).every(m => MODELS[m] && FACES[m]), busy = {};
 export const fetchSkin = id => there(id) ? Promise.resolve() : busy[id] || (busy[id] = Promise.all(bodies(id).filter(m => !MODELS[m] || !FACES[m]).map(m => loadModel(m, 1))).catch(() => 0).then(() => { delete busy[id]; }));
 // what can be shown right now; a look that is not here yet is fetched and put on when it arrives
 export function worn(h) { const id = dress(h); if (!id) return null; if (there(id)) return id; if (!busy[id]) fetchSkin(id).then(() => { if (there(id)) emit('skin', h); }); return null; }
-// the ??? of the /10 gacha: nobody sees who it is before they have the ticket
-export const SECRET = 'karn', veiled = id => id === SECRET && !save.heroes?.[SECRET] && !save.tickets?.[SECRET];
-const FACE = { alex: 'alexd', namo: 'namog', karn: 'karns' }; export const art = id => veiled(id) ? 'secret' : FACE[id] || id; // some of them were villagers first, and that portrait has the plain name
+const FACE = { alex: 'alexd', namo: 'namog', karn: 'karns', karnx: 'karna' }; export const art = id => FACE[id] || id; // some of them were villagers first, and that portrait has the plain name
 export const picture = h => `assets/${dress(h.id) ? SKINS[dress(h.id)].model : art(h.id)}.png`;
-export function wear(h, id) { save.wear = { ...save.wear }; if (id && owned(id) && SKINS[id].hero === h) save.wear[h] = id; else delete save.wear[h]; store(); emit('skin', h); }
+export function wear(h, id) { h = same(h); save.wear = { ...save.wear }; if (id && owned(id) && SKINS[id].hero === h) save.wear[h] = id; else delete save.wear[h]; store(); emit('skin', h); }
 export function give(id, n = 1) { if (!SKINS[id]) return false; save.skins = { ...save.skins, [id]: Math.min(999, owned(id) + int(n, 999)) }; store(); emit('bag'); return true; }
 // one copy always stays: only extra ones can be sold
 export function sell(id, n = 1) { const k = Math.min(int(n, 999), owned(id) - 1); if (k < 1) return 0; save.skins = { ...save.skins, [id]: owned(id) - k }; const c = k * SKINS[id].sell; save.coins = int((save.coins || 0) + c); save.extra = (save.extra || 0) + c; store(); emit('bag'); return c; }

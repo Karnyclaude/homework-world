@@ -3,7 +3,7 @@
 import { IDS } from './skins.js';
 import { TICKETS } from './roster.js';
 const PUB = { kty: 'EC', crv: 'P-256', x: 'b2Fy8NpvBP67Wg_bpwopUWU8ZlqGP1RYBUiJ-k-57Yg', y: 'DrcIRvxGrUFAwb0seMFOhlxKxtop53ObtKk8RGYrh8o' }, EC = { name: 'ECDSA', namedCurve: 'P-256' }, SIG = { name: 'ECDSA', hash: 'SHA-256' };
-export const AB = '0123456789ABCDEFGHJKMNPQRSTVWXYZ', HEAD = 'HWGIFT'; const ORDER = ['', 'cat', 'wemmbu', 'hair', 'wedding', 'suit', 'sport'], ORDER2 = ['', 'yong', 'thun', 'ari', 'xinn', 'nn', 'krit'], ORDER3 = ['', 'alex', 'pan', 'namo', 'orbital', 'karn'], LISTS = [ORDER, ORDER, ORDER2, ORDER3]; // never change the order: old codes use it
+export const AB = '0123456789ABCDEFGHJKMNPQRSTVWXYZ', HEAD = 'HWGIFT'; const ORDER = ['', 'cat', 'wemmbu', 'hair', 'wedding', 'suit', 'sport'], ORDER2 = ['', 'yong', 'thun', 'ari', 'xinn', 'nn', 'krit'], ORDER3 = ['', 'alex', 'pan', 'namo', 'orbital', 'karn', 'karnx'], LISTS = [ORDER, ORDER, ORDER2, ORDER3]; // never change the order: old codes use it
 export const tidy = t => String(t).toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1').replace(/U/g, 'V');
 export const newId = (n = 6) => [...crypto.getRandomValues(new Uint8Array(n))].map(x => AB[x & 31]).join('');
 const num = id => [...id].reduce((v, c) => v * 32 + AB.indexOf(c), 0), str = v => { let s = ''; for (let i = 0; i < 6; i++) { s = AB[v % 32] + s; v = Math.floor(v / 32); } return s; };
