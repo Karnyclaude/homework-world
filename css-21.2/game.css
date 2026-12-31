@@ -462,3 +462,33 @@ body.ring :focus{outline:5px solid var(--red)!important;outline-offset:3px;box-s
 @media(max-height:430px){#mapjump{padding:4px 8px}.sheet #mapjump button:not(.x):not(.slot){min-height:40px;padding:0 12px}#pstat{padding:5px 10px 5px 6px}#pstat small{font-size:13px}}
 /* a phone on its side: the jumps stand in the title bar, so the map keeps its height */
 @media(max-height:430px){#mapjump{position:absolute;z-index:1;left:148px;right:84px;top:4px;padding:3px 4px;border:0;background:none}#mapcard{padding-block:6px;gap:8px 12px}#mapcard .big{min-height:48px!important;font-size:20px!important;min-width:150px!important}.sheet #mapcard #b-pin:not(.x):not(.slot){min-height:46px}#bigmap .mapbtns{gap:5px;top:6px}.sheet #bigmap .mapbtn:not(.x):not(.slot){width:42px;min-height:42px;height:42px}}
+/* main menu on wide screens: the title ends before the account button, messages stand in the free corner */
+@media(orientation:landscape){.onhome #toast{top:auto;bottom:calc(18px + var(--d));left:auto;right:calc(5vw + var(--r));transform:none;max-width:min(36vw,420px)}#menu .who{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center}#menu nav #b-account{flex:1 0 100%}#menu #b-admin{flex:0 1 auto;order:-1}#menu .who #b-account{order:-2}}
+@media(orientation:landscape) and (max-height:860px){#menu .logo{font-size:min(116px,18vh,calc((90vw - 316px - var(--l) - var(--r))/8.4))}}
+@media(orientation:landscape) and (max-height:430px){#menu{gap:16px}#menu .newver{position:absolute;right:calc(20px + var(--r));bottom:calc(16px + var(--d));max-width:min(28vw,190px);pointer-events:auto}#menu .who{width:244px}#menu .who #b-account{gap:9px;padding-inline:9px}#menu .logo{font-size:min(16vh,calc((95vw - 292px - var(--l) - var(--r))/8.4))}#menu .logo em{font-size:max(.36em,17px);-webkit-text-stroke-width:8px}#menu .logo span{-webkit-text-stroke-width:clamp(8px,1.7vw,14px)}}
+@media(orientation:landscape) and (max-height:430px) and (max-width:720px){#menu nav:not(.who){display:flex;flex-wrap:wrap;width:66vw;gap:8px}#menu nav:not(.who)>button{flex:1 1 auto;padding:4px 7px;font-size:15px!important;white-space:nowrap}#menu nav:not(.who)>.big{flex:3 1 28%;font-size:22px!important}}
+/* small phones held upright: everything in the menu has to fit */
+@media(orientation:portrait) and (max-height:700px){#menu{gap:10px;padding-block:calc(14px + var(--t)) calc(12px + var(--d))}#menu .logo{font-size:min(60px,calc((100vw - 48px)/8.4))}#menu .logo em{font-size:max(.36em,17px);-webkit-text-stroke-width:8px}#menu .logo span{-webkit-text-stroke-width:9px}#menu nav{gap:8px}#menu nav:not(.who)>button{min-height:46px!important;padding:4px;font-size:16px}#menu nav:not(.who)>.big{min-height:56px!important}#menu nav:not(.who)>:is(#b-settings,#b-help,#b-news){font-size:14px;white-space:nowrap;padding-inline:2px}#b-news{position:relative}#b-news .dot{position:absolute;right:-7px;top:-9px;margin:0}#menu .newver{min-height:40px;font-size:16px;padding:3px 12px}}
+@media(orientation:landscape) and (max-height:430px) and (min-width:721px){#menu nav:not(.who){width:min(580px,62vw)}#menu nav:not(.who)>#b-rank{padding-inline:0;font-size:15px!important}}
+.list{grid-template-columns:minmax(0,1fr)}
+/* quest book on a phone on its side: six tabs and both arrows fit under each other */
+@media(max-height:410px) and (min-width:640px){#marks{gap:3px}#marks button{min-height:clamp(32px,calc((100dvh - 136px)/6),44px);padding-block:2px!important}#marks svg{width:24px;height:24px}#turn button{min-height:42px}}
+/* very narrow phones */
+@media(max-width:350px){.sheet header h2{font-size:21px}.sheet header .purse{font-size:14px;padding:3px 8px 3px 5px;gap:4px;border-width:3px}.sheet .tabrow button:not(.x):not(.slot),#pause .body button:not(.face){padding-inline:3px;font-size:15.5px!important}.deal .two .big{padding-inline:2px;font-size:14px!important}.sheet header{padding-left:14px}}
+/* in a list that scrolls, rows are as high as their content (a min-height alone would squeeze buttons with two lines) */
+.sheet .body,.roll,.list,.info,.sheet .body>div,#log .pg{grid-auto-rows:max-content}.sheet .bulk:not(.x):not(.slot){width:fit-content}
+@media(max-width:380px){#pause .body button:not(.face):not(.big){padding-inline:6px;font-size:16.5px!important}#sets em{top:-15px;right:0;padding:0 6px;font-size:11px;border-width:2px}}
+/* playing: a message is as wide as it needs, and the button for talking and opening stands above the round buttons */
+#toast{width:max-content}@media(max-height:430px){#toast{max-width:44vw}}.onpage #toast{max-width:86vw}@media(orientation:landscape){.onhome #toast{max-width:min(36vw,420px)}}
+@media(orientation:portrait){body[data-input=touch] #use{top:min(66%,calc(100% - 78px - var(--d) - 262px*var(--b)))}}
+@media(orientation:landscape) and (max-height:430px){body[data-input=touch] #use{left:calc(50% - 22px)}body[data-input=touch] #use button{padding-inline:12px;font-size:16px}}
+/* very small phones: the round buttons shrink a little and the health bar leaves room for the pause button */
+@media(max-width:350px),(max-height:330px){#btns{width:calc(251px*var(--b));height:calc(225px*var(--b));--u:calc(.86px*var(--b))}}
+@media(max-width:350px){#me{gap:6px}#me .hp{width:76px}#me .xp{width:66px}#me .purse{font-size:13px;margin-top:2px}#me .purse .coin{width:14px;height:14px}#hpt{font-size:9.5px}#form{max-width:calc(100vw - 122px)}}
+#hpt{white-space:nowrap}@media(max-width:480px) and (min-width:351px){#hpt{font-size:min(14px,2.95vw);letter-spacing:-.01em}}
+@media(orientation:portrait){body[data-input=touch]:not(.onpage) #toast{top:max(190px,min(calc(38% + 40px),calc(100% - 144px - 262px*var(--b))))}}
+/* messages over a page: beside the close button on phones held upright, in the free corner of the main menu, above the buttons of the map */
+@media(orientation:portrait) and (max-width:560px){.onpage:not(.onhome):not(.lowmsg) #toast{left:12px;right:84px;margin-inline:auto;transform:none;width:fit-content;max-width:none}}
+@media(orientation:landscape) and (max-height:430px){.onhome #toast{right:calc(14px + var(--r));max-width:26vw;font-size:15px;padding:6px 12px}.onpage.mapmsg #toast{bottom:84px}}
+/* somebody is talking: messages go to the top, not over the words */
+body.talking:not(.onpage) #toast,body[data-input=touch].talking:not(.onpage) #toast{top:calc(10px + var(--t))}
