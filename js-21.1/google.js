@@ -2,18 +2,25 @@
 // data/web.json holds the address of that website and the public settings of the Firebase project; without them, or inside Claude, there is no Google button.
 // What is stored online is only the save, under the player's own number. The name and mail address of the Google account are never written into it.
 const V = './vendor/firebase-'; let cfg = null, web = '', lib = null, loading = null, auth = null, base = null; const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+let misses = 0, tell = () => { }; export const offline = () => misses > 0 && !cfg, onMiss = f => { tell = f; if (misses) f(); };
 // settings: { apiKey, authDomain, projectId, appId }
-const settings = fetch('data/web.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(c => { web = /^https:\/\//.test(c?.url || '') ? c.url : ''; const g = c?.google; cfg = !window.claude?.use && g?.apiKey && g.projectId ? g : null; return cfg; }).catch(() => null);
+const get = (n = 0) => fetch('data/web.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(e => { if (n > 3) throw e; misses++; tell(); return new Promise(r => setTimeout(r, 1200 * 2 ** n)).then(() => get(n + 1)); }); // a bad connection at the start must not cost the sign-in for the whole visit
+const settings = get().then(c => { web = /^https:\/\//.test(c?.url || '') ? c.url : ''; const g = c?.google; cfg = !window.claude?.use && g?.apiKey && g.projectId ? g : null; return cfg; }).catch(() => null);
 export const ask = () => settings, home = () => web, on = () => !!cfg, user = () => auth?.currentUser || null;
 // Google does not allow its sign-in window inside the browsers of chat apps
 const UA = navigator.userAgent; export const inApp = /\bLine\//i.test(UA) ? 'LINE' : /Instagram/i.test(UA) ? 'Instagram' : /FBAN|FBAV|FB_IAB|Messenger/i.test(UA) ? 'Facebook' : /TikTok|musical_ly|BytedanceWebview/i.test(UA) ? 'TikTok' : /; wv\)/.test(UA) ? 'app' : '';
+const nap = ms => new Promise(r => setTimeout(r, ms));
+// Firebase gives the browser 2.5 seconds to find the sign-in on this device. While the island is being built a slow phone needs longer than that, and the player would look signed out. So wait until the game stands still for a moment
+async function calm() { const end = performance.now() + 20000; while (!window.ready && performance.now() < end) await nap(120); const stop = performance.now() + 5000; /* a device that is always slow never gets calm; it is tried again if the sign-in was not found in time */ while (performance.now() < stop) { const t = performance.now(); await nap(100); if (performance.now() - t < 220) return; } }
+// is there a sign-in stored on this device, whatever Firebase says?
+const stored = () => new Promise(ok => { try { const r = indexedDB.open('firebaseLocalStorageDb'); r.onupgradeneeded = () => r.transaction.abort(); r.onerror = () => ok(false); r.onsuccess = () => { const d = r.result, end = v => { d.close(); ok(v); }; try { const q = d.transaction('firebaseLocalStorage').objectStore('firebaseLocalStorage').getAllKeys(); q.onsuccess = () => end(q.result.some(k => String(k).startsWith('firebase:authUser:'))); q.onerror = () => end(false); } catch (e) { end(false); } }; } catch (e) { ok(false); } });
 export function load() {
   return loading ||= settings.then(async c => {
-    if (!c) return false; const [A, U, F] = await Promise.all([import(V + 'app.js'), import(V + 'auth.js'), import(V + 'firestore-lite.js')]); const app = A.initializeApp({ apiKey: c.apiKey, authDomain: c.authDomain || `${c.projectId}.firebaseapp.com`, projectId: c.projectId, appId: c.appId });
+    if (!c) return false; const [A, U, F] = await Promise.all([import(V + 'app.js'), import(V + 'auth.js'), import(V + 'firestore-lite.js')]); await calm(); for (let go = 0; ; go++) { const app = A.initializeApp({ apiKey: c.apiKey, authDomain: c.authDomain || `${c.projectId}.firebaseapp.com`, projectId: c.projectId, appId: c.appId });
     // three places to remember the sign-in, the first one that works is used
     auth = U.initializeAuth(app, { persistence: [U.indexedDBLocalPersistence, U.browserLocalPersistence, U.inMemoryPersistence], popupRedirectResolver: U.browserPopupRedirectResolver }); base = F.getFirestore(app); lib = { U, F };
     if (local && c.emulator) { U.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); F.connectFirestoreEmulator(base, '127.0.0.1', 8085); }
-    auth.languageCode = document.documentElement.lang || 'th'; await auth.authStateReady(); return true;
+    auth.languageCode = document.documentElement.lang || 'th'; await auth.authStateReady(); if (auth.currentUser || go > 2 || !await Promise.race([stored(), nap(6000).then(() => false)])) return true; auth = null; await A.deleteApp(app); await nap(600); await calm(); /* it is there, but it was not found in time */ }
   }).catch(e => { loading = null; throw e; });
 }
 export const loaded = () => !!auth;

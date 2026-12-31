@@ -11,7 +11,7 @@ import { S } from './state.js';
 import { floor, h, normal, push, W, AREA } from './world.js';
 import { spark, burst, dust, mark, wave, slash, num, shake, trail, pillar, light, dark, flash } from './fx.js';
 import { sfx } from './audio.js';
-import { cl, mix, ss, eo, back, hsh, rnd, pick, PI, TAU, tt, turn, emit, set, save } from './util.js';
+import { cl, mix, ss, eo, back, hsh, rnd, pick, PI, TAU, tt, turn, emit, set, save, short } from './util.js';
 const tmp = V(), t2 = V(), INK = '#231a2c';
 export const foes = () => S.enemies.filter(e => !e.dead && !e.gone && !e.rest);
 export const chest = (e, o = V()) => o.set(e.pos.x, e.pos.y + e.hgt * .5, e.pos.z);
@@ -65,7 +65,7 @@ export function spawn(type, x, z, lvl, o = {}) {
   if (o.shield !== undefined && !o.shield) { e.shield = 0; e.hasShield = false; } e.hp = e.max; m.pos.set(x, y, z); G.scene.add(m.group); if (T.boss) { if (type !== 'john') { const w = prop(type === 'boy' ? 'pen' : 'ttube'); w.scale.setScalar(1.25); m.wp.add(w); } e.ry = 0; m.ex = 'grin'; e.st = 'rest'; } S.enemies.push(e); return e;
 }
 export function remove(e) { e.gone = true; BRAIN[e.type]?.gone?.(e); G.scene.remove(e.m.group); for (const k of e.marks || []) k.off(); if (S.target === e) S.target = null; if (S.boss === e) S.boss = null; const i = S.enemies.indexOf(e); if (i >= 0) S.enemies.splice(i, 1); }
-export const clearFoes = () => { for (const e of [...S.enemies]) remove(e); for (const p of shots) p.end(); shots.length = 0; for (const z of zones) z.m.off(); zones.length = 0; };
+export const clearFoes = () => { for (const e of [...S.enemies]) remove(e); for (const p of shots) p.end(); shots.length = rings.length = 0; for (const z of zones) z.m.off(); zones.length = 0; };
 
 // ---- paralysis: the enemy cannot move, turn or attack; whatever it was about to do is cancelled ----
 const halt = e => { for (let i = zones.length - 1; i >= 0; i--) if (zones[i].owner === e && zones[i].t < zones[i].delay) { zones[i].m.off(); zones.splice(i, 1); } if (!e.T.still) { e.st = e.T.boss ? 'move' : 'chase'; e.t = 0; e.air = 0; e.cd = Math.max(e.cd, .7); } e.vel.x = e.vel.z = 0; };
@@ -108,7 +108,7 @@ function frozen(e, dt) { e.para = Math.max(0, e.para - dt); e.vel.x *= 1 - 10 * 
 export function hurt(e, dmg, o = {}) {
   if (e.dead || e.gone || e.rest) return 0; if (e.immune) { num(chest(e, tmp), tt('กันไว้', 'Immune'), 'block'); return 0; } if (BRAIN[e.type]?.hurt && !o.exec) { dmg = BRAIN[e.type].hurt(e, dmg, o); if (!dmg) return 0; } const front = o.from ? Math.cos(Math.atan2(o.from.x - e.pos.x, o.from.z - e.pos.z) - e.ry) > .2 : false; let broke = false;
   if (e.shield > 0) { if (o.kind === 'mace' && o.smash) { e.shield = 0; e.shieldT = 9; broke = true; num(chest(e, tmp).add(t2.set(0, 2, 0)), tt('โล่แตก!', 'Shield broken!'), 'block big'); burst(chest(e, tmp), 16, { shape: 'pixel', colors: ['#ff9f45', '#ffd98a'], size: .7, speed: 18, grav: 30 }); sfx('glass', { v: .6 }); } else if (o.kind === 'sword' && front) { dmg *= .35; e.block = .3; sfx('clang', { v: .5 }); burst(chest(e, tmp), 6, { shape: 'streak', color: '#fff3c4', size: .6, speed: 16, life: .25 }); } }
-  dmg = Math.max(1, Math.round(dmg * rnd(.95, 1.05))); if (e.type === 'dummy' && e.endless && e.hp - dmg <= 0) e.hp = e.max * (e.wk || 1); e.hp -= dmg; e.flash = .16; e.regen = 0; emit('hit', e, dmg, o); num(chest(e, tmp).add(t2.set(0, e.hgt * .4, 0)), String(dmg), o.big ? 'big' : o.crit ? 'crit big' : o.kind === 'splash' ? 'small' : '');
+  dmg = Math.max(1, Math.round(dmg * rnd(.95, 1.05))); if (e.type === 'dummy' && e.endless && e.hp - dmg <= 0) e.hp = e.max * (e.wk || 1); e.hp -= dmg; e.flash = .16; e.regen = 0; emit('hit', e, dmg, o); num(chest(e, tmp).add(t2.set(0, e.hgt * .4, 0)), short(dmg), o.big ? 'big' : o.crit ? 'crit big' : o.kind === 'splash' ? 'small' : '');
   if (o.from && !e.T.still && !e.T.boss) { const k = (o.kb || 0) * (e.T.elite ? .25 : 1), a = Math.atan2(e.pos.x - o.from.x, e.pos.z - o.from.z); e.vel.x += Math.sin(a) * k; e.vel.z += Math.cos(a) * k; if (k) e.vel.y = Math.max(e.vel.y, Math.min(9, k * .35) + (o.up || 0) * (e.T.elite ? .2 : 1)); if (k > 5 && !e.T.elite && e.st !== 'idle') e.stun = Math.max(e.stun, .28); } if (e.st === 'idle' || e.st === 'back') { e.st = 'chase'; e.t = 0; } for (const q of S.enemies) if (q.camp && q.camp === e.camp && q.st === 'idle') { q.st = 'chase'; q.t = 0; } if (e.type === 'dummy') { e.wob = 1; e.wa = o.from ? Math.atan2(e.pos.x - o.from.x, e.pos.z - o.from.z) : 0; } S.combat = 5;
   if (e.hp <= 0) { if (e.T.stages > e.stage) stageUp(e); else kill(e, o); } else if (e.T.boss && e.phase === 1 && health(e) < .5 && !BRAIN[e.type]?.boss) { e.phase = 2; say2(e, e.type === 'boy' ? tt('43 หน้าครับ เพิ่มอีก 43 หน้า', '43 pages. And 43 more.') : tt('สมมติฐาน... เริ่มน่าสนใจครับ', 'The hypothesis is getting interesting.')); e.st = 'roar'; e.t = 0; e.m.ex = 'angry'; }
   void broke; return dmg;
@@ -215,7 +215,7 @@ function boss(e, dt, me, d, a, D) {
 }
 // a ring along the ground that must be jumped over
 const rings = []; export const shock = (c, dmg) => rings.push({ c, dmg, t: 0, hit: 0, owner: cur });
-function shocks(dt, me) { for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i]; r.t += dt; const R = mix(1, 40, 1 - Math.pow(1 - r.t / 1.3, 3)), d = Math.hypot(me.pos.x - r.c.x, me.pos.z - r.c.z); if (!r.hit && Math.abs(d - R * .95) < 1.8 && me.pos.y < h(me.pos.x, me.pos.z) + 1.3) { r.hit = 1; emit('hurtme', r.dmg * .8, r.c, { kb: 18, owner: r.owner }); } if (r.t > 1.3) rings.splice(i, 1); } }
+function shocks(dt, me) { for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i]; if (r.owner && (r.owner.dead || r.owner.gone)) { rings.splice(i, 1); continue; } r.t += dt; const R = mix(1, 40, 1 - Math.pow(1 - r.t / 1.3, 3)), d = Math.hypot(me.pos.x - r.c.x, me.pos.z - r.c.z); if (!r.hit && Math.abs(d - R * .95) < 1.8 && me.pos.y < h(me.pos.x, me.pos.z) + 1.3) { r.hit = 1; emit('hurtme', r.dmg * .8, r.c, { kb: 18, owner: r.owner }); } if (r.t > 1.3) rings.splice(i, 1); } }
 
 // ---- moving the bodies ----
 const nv = V();
@@ -268,7 +268,7 @@ export const still = (k, f, max) => { const v = save.rest?.[k], t = Date.now(), 
 export const awayFor = type => still(type, 'back', AWAY);
 // now: in the middle of the fight, twice a second
 const keepHurt = (e, now) => { if (S.arena || W.practice || e.T.cure || !BOSSES.some(b => b.type === e.type)) { if (!now) e.hp = e.max; return; } const left = Math.min(e.stage > 1 ? .999 : 1, health(e)); nap(e.type, left < 1 ? { left: +left.toFixed(4), stage: e.stage, until: Date.now() + REST } : null); if (!now) lastTired = left < 1 ? { type: e.type, left, stage: e.stage, at: Date.now() } : null; };
-const hurtLeft = type => still(type, 'until', REST) ? Math.min(1, Math.max(0, Number(save.rest[type].left) || 0)) : 0;
+export const leftOf = type => hurtLeft(type); const hurtLeft = type => still(type, 'until', REST) ? Math.min(1, Math.max(0, Number(save.rest[type].left) || 0)) : 0;
 export const tired = () => lastTired && Date.now() - lastTired.at < 4000 ? lastTired : null; // for the knockout screen
 export const freshBosses = () => { lastTired = null; };
 export const BOSSES = [{ type: 'boy', x: AREA.hall.x, z: AREA.hall.z + 14, L: 30, of: l => Math.max(30, Math.min(44, l - 1), Math.round(l * .75)) }, { type: 'wit', x: AREA.lab.x + 6, z: AREA.lab.z - 4, L: 45, of: l => Math.max(45, Math.min(59, l - 1), Math.round(l * .8)) }, { type: 'john', x: RING.x, z: RING.z, L: 100, up: 0, of: l => Math.max(100, l) }];

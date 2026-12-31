@@ -34,7 +34,7 @@ export const pastTrades = s => (Array.isArray(s.tr) ? s.tr : []).slice().reverse
 
 // ---- the requests ----
 // off: not signed in · wait · ok · old: the database doesn't know trades yet · net: no connection
-let state = 'off', inn = [], out = [], last = 0, asking = false, working = false; const told = new Set();
+let state = 'off', inn = [], out = [], last = 0, asking = false, redo = false, working = false; const told = new Set();
 const web = () => cloud.via === 'google' && cloud.state === 'ready' && isCloud();
 export const oldRules = () => web() && state === 'old', tradeOn = () => web() && (state === 'ok' || state === 'net'), waiting = () => tradeOn() ? inn.length : 0;
 function dots() { const n = waiting(); for (const d of $$('.dot.tr')) { d.hidden = !n; d.textContent = n > 9 ? '9+' : n; } }
@@ -42,9 +42,9 @@ const redraw = () => { dots(); emit('tradestate'); if (shown() === 'trade') draw
 const fine = t => t.st === 'open' && int(t.s) === (save.ss || 0) && list(t.give).length && list(t.want).length && list(t.give).join() === t.give && list(t.want).join() === t.want;
 // gap: not again within this time
 export async function checkTrades(gap = 0) {
-  if (!web()) { if (state !== 'off') { state = 'off'; inn = []; out = []; redraw(); } return; } if (asking || Date.now() - last < gap) return; asking = true; last = Date.now(); const was = state;
-  try { const q = await G.trades(), sig = JSON.stringify([inn, out]); if (!web()) { asking = false; return; } inn = q.in.filter(fine).sort((a, b) => b.at - a.at); out = q.out; state = 'ok'; const fresh = inn.filter(t => !told.has(t.id + t.at)); for (const t of fresh) told.add(t.id + t.at); if (fresh.length && shown() !== 'trade') { sfx('ding', { v: .5 }); toast(fresh.length > 1 ? tt(`มีคนขอแลกของ ${fresh.length} รายการ`, `${fresh.length} players want to trade with you`) : tt(`${who(fresh[0].fn)} ขอแลกของกับเรา`, `${who(fresh[0].fn)} wants to trade with you`)); } if (sig !== JSON.stringify([inn, out]) || was !== state) redraw(); } catch (e) { state = /permission/i.test(String(e?.code || '')) ? 'old' : 'net'; if (was !== state) redraw(); }
-  asking = false; await fetchDone();
+  if (!web()) { if (state !== 'off') { state = 'off'; inn = []; out = []; redraw(); } return; } if (asking) { redo ||= !gap; return; } if (Date.now() - last < gap) return; asking = true; last = Date.now(); const was = state;
+  try { const q = await G.trades(), sig = JSON.stringify([inn, out]); if (!web()) { asking = redo = false; return; } inn = q.in.filter(fine).sort((a, b) => b.at - a.at); out = q.out; state = 'ok'; const fresh = inn.filter(t => !told.has(t.id + t.at)); for (const t of fresh) told.add(t.id + t.at); if (fresh.length && shown() !== 'trade') { sfx('ding', { v: .5 }); toast(fresh.length > 1 ? tt(`มีคนขอแลกของ ${fresh.length} รายการ`, `${fresh.length} players want to trade with you`) : tt(`${who(fresh[0].fn)} ขอแลกของกับเรา`, `${who(fresh[0].fn)} wants to trade with you`)); } if (sig !== JSON.stringify([inn, out]) || was !== state) redraw(); } catch (e) { state = /permission/i.test(String(e?.code || '')) ? 'old' : 'net'; if (was !== state) redraw(); }
+  asking = false; if (redo) { redo = false; return checkTrades(); } await fetchDone();
 }
 const who = n => String(n || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 16) || '?';
 // what the admin did since the request was made also counts for what lies in it

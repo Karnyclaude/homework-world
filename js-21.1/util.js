@@ -24,7 +24,7 @@ export const rng = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.im
 // ---- settings and saves. Every player account has its own save; without an account the first key is used ----
 const KEY = 'kruboy-homework-world', dev = (navigator.language || 'th').toLowerCase().startsWith('th') ? 'th' : 'en';
 const touch = matchMedia('(pointer: coarse)').matches;
-export const DEF_SET = { lang: dev, gfx: 'auto', music: .6, sfx: .8, voice: 1, cam: 1, invert: false, btn: 1, shake: !matchMedia('(prefers-reduced-motion: reduce)').matches, auto: true, nums: true, fps: false };
+export const DEF_SET = { lang: dev, gfx: 'auto', music: .6, sfx: .8, voice: 1, cam: 1, invert: false, btn: 1, shake: !matchMedia('(prefers-reduced-motion: reduce)').matches, auto: true, keep: false, nums: true, fps: false }; // auto: the camera swings behind you (touch, controller), keep: go on sprinting after a dash
 // season: how often the admin has started the game over for everyone. A save from an earlier season starts at 0
 export let season = 0; try { season = Math.max(0, Math.floor(Number(JSON.parse(localStorage.getItem(KEY + '-season')))) || 0); } catch (e) { /* the first one */ }
 const NEW = () => ({ v: 1, hero: 'pun', lv: 0, xp: 0, pencils: [], chests: [], way: ['school'], quest: 0, qn: 0, pos: null, bosses: {}, kills: 0, time: .32, intro: false, coins: 0, skins: {}, wear: {}, tickets: {}, heroes: {}, pity: 0, pity10: 0, pid: '', got: [], codes: [], gifts: [], side: {}, bits: {}, track: '', day: null, bag: {}, seen: {}, meal: '', cook: {}, beat: {}, claim: {}, secs: 0, earned: 0, pulls: 0, spins: 0, swaps: 0, tr: [], rest: {}, paid: 0, extra: 0, k0: 0, kr: [], kn: [], ss: season, mo: 0 }); // side: jobs for friends, bits: what was already collected for them, track: the job you follow, day: today's homework · got: letters already opened, codes: gift codes already used
@@ -67,4 +67,6 @@ export const tt = (th, en) => set.lang === 'th' ? th : en;
 // ---- tiny event bus ----
 const subs = {};
 export const on = (k, f) => { (subs[k] = subs[k] || []).push(f); };
-export const emit = (k, ...a) => { for (const f of subs[k] || []) f(...a); };
+export const emit = (k, ...a) => { for (const f of subs[k] || []) try { f(...a); } catch (e) { console.error(k, e); } }; // one listener that fails must not stop the others
+// 950 · 12,345 · 123K · 4.56M: big numbers stay readable
+export const short = n => { n = Math.round(n) || 0; if (Math.abs(n) < 1e5) return n.toLocaleString('en-US'); for (const [v, s] of [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']]) { const q = n / v; if (q >= .9995) return (q >= 99.95 ? q.toFixed(0) : q >= 9.995 ? q.toFixed(1) : q.toFixed(2)).replace(/\.0+$|(\.\d*?)0+$/, '$1') + s; } return String(n); };

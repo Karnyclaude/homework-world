@@ -2,7 +2,7 @@
 import { S } from './state.js';
 import { save, store, tt, on, emit } from './util.js';
 import { ITEMS, DISH, good, label, has, eat, sellGood, wait, meal, FULL } from './goods.js';
-import { el, ico, foe, foeName, tile, chips, usedIn, coinTag } from './goodsui.js';
+import { el, ico, foe, foeName, tile, chips, usedIn, coinTag, bulk } from './goodsui.js';
 import { whoDrops } from './goods.js';
 import { addCoins } from './skins.js';
 import { sfx } from './audio.js';
@@ -12,7 +12,7 @@ const GROUPS = () => [[tt('อาหาร', 'Food'), Object.keys(DISH)], [tt('�
 export function drawItems() {
   const box = $('#items'), top = box.scrollTop; box.textContent = ''; const all = GROUPS().map(([t, L]) => [t, L.filter(has)]), mine = all.flatMap(q => q[1]); if (!mine.includes(sel)) sel = mine[0] || '';
   if (!mine.length) { const e = el('div', 'nothing'); e.append(ico('rice', 'ghost'), el('p', '', tt('กระเป๋ายังว่าง ล้มสัตว์ประหลาดแล้วเดินไปเก็บของที่มันทำตก', 'Your bag is empty. Beat monsters and walk over what they drop.'))); box.append(e); }
-  for (const [t, L] of all) { if (!L.length) continue; const g = el('div', 'grid'); for (const id of L) { const b = tile(id, 'it-' + id, { n: has(id), on: sel === id, tag: DISH[id] && save.meal === id ? tt('ปุ่มลัด', 'Quick') : '' }); b.onclick = () => { sel = id; sfx('turn', { v: .35 }); drawItems(); }; g.append(b); } box.append(el('h3', '', t), g); }
+  for (const [t, L] of all) { if (!L.length) continue; const g = el('div', 'grid'); for (const id of L) { const b = tile(id, 'it-' + id, { n: has(id), on: sel === id, tag: DISH[id] && save.meal === id ? tt('ปุ่มลัด', 'Quick') : '' }); b.onclick = () => { sel = id; sfx('turn', { v: .35 }); drawItems(); }; g.append(b); } box.append(el('h3', '', t), g); if (L.some(k => ITEMS[k]?.gem)) { const J = L.filter(k => !usedIn(k).length), n = J.reduce((s, k) => s + has(k), 0); if (n > 1) box.append(bulk('gem-all', tt(`ขายของมีค่าทั้งหมด ${n} ชิ้น`, `Sell all ${n} treasures`), J.reduce((s, k) => s + has(k) * good(k).sell, 0), () => { const c = J.reduce((s, k) => s + sellGood(k, has(k)), 0); if (!c) return; addCoins(c); store(); sfx('coin', { v: .7 }); say(tt(`ขายแล้ว ได้ ${c.toLocaleString('en-US')} เหรียญ`, `Sold for ${c.toLocaleString('en-US')} coins`)); drawItems(); emit('bag'); })); } /* a treasure that a recipe needs is not in it */ }
   box.scrollTop = top; detail();
 }
 function detail() {

@@ -71,13 +71,15 @@ export const cloud = { state: 'idle', via: '', remote: null, newer: null, err: 0
 const setState = s => { if (cloud.state !== s) { cloud.state = s; emit('cloud', s); } };
 const plain = s => JSON.parse(JSON.stringify(s)), limit = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Error('timeout')), ms))]), rank = s => (s.lv || 0) * 1e5 + (s.xp || 0) + (s.quest || 0) * 1e3;
 const tag = id => { let h = 2166136261; for (const c of String(id)) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return 'c' + h.toString(36); }; export const isCloud = () => !!current()?.cloud;
+// no connection right now: try again by itself, after 20 seconds, then more and more rarely. Without this a bad start meant no online save until the page was opened again
+let gap = 20000, lt = 0; const later = () => { clearTimeout(lt); lt = setTimeout(() => { if (cloud.state === 'off' && isCloud() && navigator.onLine !== false) connect(); else if (cloud.state === 'off') later(); }, gap); gap = Math.min(300000, gap * 2); };
 export async function connect() {
   if (cloud.state === 'wait' || cloud.state === 'ready') return; setState('wait');
   try {
     if (!window.claude?.use) return await connectGoogle(); cloud.via = 'claude'; const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]); if (!db || !user) return setState('off'); const id = await user.id(); if (!id || await user.can('data.write') === false) return setState('off');
     doc = db.doc(`data/users/${id}/save`); const snap = await limit(doc.get(), 10000); if (!snap.exists && snap.metadata?.fromCache) return setState('off'); const d = snap.exists ? snap.data() : null; cloud.remote = d && d.v === 1 ? plain(d) : null; cloud.me = tag(id); setState('ready');
     if (isCloud()) { if (acc.cur !== cloud.me) { openSlot(''); emit('account'); } else compare(); }
-  } catch (e) { cloud.why = /permission|not-found|failed-precondition/i.test(String(e?.code || '')) ? 'rules' : 'net'; setState('off'); } // rules: the database answered, but it does not let anybody in (its rules are missing), or it is not there
+  } catch (e) { cloud.why = /permission|not-found|failed-precondition/i.test(String(e?.code || '')) ? 'rules' : 'net'; setState('off'); if (cloud.why === 'net' && cloud.via === 'google') later(); } // rules: the database answered, but it does not let anybody in (its rules are missing), or it is not there
 }
 // ---- what the admin decided ----
 // takes over everything the admin did since this save was last looked at
@@ -91,10 +93,10 @@ const behind = r => cloud.via === 'google' && !!r && made(r) > made(save); funct
 let asked = 0; async function again() { if (Date.now() - asked < 20000) { cloud.err = 1; emit('cloud', cloud.state); clearTimeout(timer); timer = setTimeout(send, 60000); dirty = true; return; } asked = Date.now(); cloud.state = 'idle'; await connect(); }
 const card = s => { const u = G.user(), e = String(u?.email || '').slice(0, 80); return { n: String(u?.displayName || '').slice(0, 60), e, t: s.g?.e === e && s.g.t || Date.now() }; }, tagMe = () => { if (cloud.via !== 'google' || !isCloud() || cloud.newer || !G.user()) return; const g = card(save); if (JSON.stringify(g) !== JSON.stringify(save.g)) { save.g = g; store(); } };
 async function connectGoogle() {
-  if (!await G.ask()) return setState('off'); cloud.via = 'google'; await limit(G.load(), 25000); const u = G.user(); if (!u) { limit(G.standing(), 12000).then(st => over(st.season), () => { }); return setState('login'); }
+  if (!await G.ask()) return setState('off'); cloud.via = 'google'; await limit(G.load(), 60000); const u = G.user(); if (!u) { limit(G.standing(), 12000).then(st => over(st.season), () => { }); return setState('login'); }
   const [r0, st] = await limit(Promise.all([G.read(), G.standing()]), 15000), id = tag('g' + u.uid); cloud.st = st; cloud.ban = null; cloud.why = ''; if (st.ban) return thrownOut(id, st.why); over(st.season); let r = r0 && plain(r0); const told = []; if (r && (r.ss || 0) < season) { if (played(r) && acc.cur !== id) told.push({ k: 'season' }); r = blank(r); } if (r) told.push(...obey(r, st)); cloud.remote = r; seen.clear(); if (r) seen.add(r.at || 0); cloud.me = id; cloud.mail = u.email || '';
   if (r && JSON.stringify(r) !== JSON.stringify(r0)) await limit(G.write(r, null), 15000); // what the admin did is written down at once
-  if (acc.cur === id && (save.mo || 0) < st.m) { emit('halt'); const s = plain(save), did = obey(s, st); swap(s); if (!told.length) told.push(...did); emit('account'); } if (told.length) judged(told); const own = await limit(G.isAdmin(), 8000).catch(() => false); setState('ready'); if (who.owner !== own) { who.owner = own; emit('owner'); }
+  if (acc.cur === id && (save.mo || 0) < st.m) { emit('halt'); const s = plain(save), did = obey(s, st); swap(s); if (!told.length) told.push(...did); emit('account'); } if (told.length) judged(told); const own = await limit(G.isAdmin(), 8000).catch(() => false); gap = 20000; setState('ready'); if (who.owner !== own) { who.owner = own; emit('owner'); }
   if (isCloud()) { if (acc.cur !== cloud.me) { openSlot(''); emit('account'); } else { compare(); tagMe(); } }
 }
 // the Google window. Call it straight from a tap. 'ok', 'closed', 'blocked', 'net', 'domain', or 'fail'
@@ -114,6 +116,8 @@ let turn = 0; const put = async (s, mine) => { if (cloud.via !== 'google') retur
 async function send() { let good = false; if (!dirty || busy || !(doc || cloud.via === 'google') || !isCloud()) return; busy = true; dirty = false; last = Date.now(); const s = plain(save); try { const other = await put(s, true); if (other) { busy = false; cloud.remote = other; if (behind(other)) { catchUp(other); return false; } cloud.newer = other; emit('cloudnewer', rank(other) >= rank(s)); return false; } cloud.remote = s; good = true; if (cloud.err) { cloud.err = 0; emit('cloud', cloud.state); } } catch (e) { if (cloud.via === 'google' && /permission/i.test(String(e?.code || ''))) { busy = false; await again(); return false; } if (e?.code === 'invalid_argument') setState('refused'); else { dirty = true; cloud.err = 1; emit('cloud', cloud.state); clearTimeout(timer); timer = setTimeout(send, 60000); } } busy = false; if (dirty && !cloud.err) push(); return good; }
 // writes the save right now; true once it is stored online
 export async function sync(ms = 9000) { if (navigator.onLine === false) return false; const end = Date.now() + ms, wait = t => new Promise(r => setTimeout(r, t)); while (busy && Date.now() < end) await wait(150); if (busy) turn++; if (busy || !isCloud() || cloud.state !== 'ready' || cloud.newer) return false; if (same(save, cloud.remote)) return true; clearTimeout(timer); dirty = true; const ok = await Promise.race([send(), wait(Math.max(1500, end - Date.now()))]) === true; if (!ok) turn++; return ok; }
+// how safe the save is: ok (stored online), two (another device has saved a different one), wait, net (no connection right now), login (signed out by Google), here (only on this device)
+export const kept = () => !isCloud() ? 'here' : cloud.newer ? 'two' : cloud.state === 'ready' ? cloud.err ? 'net' : 'ok' : cloud.state === 'wait' || cloud.state === 'idle' ? 'wait' : cloud.state === 'login' ? 'login' : 'net', keptAt = () => cloud.remote?.at || Date.now();
 export const flush = () => { if (dirty) { clearTimeout(timer); return send(); } };
 on('stored', () => push());
 // a trade: change (changes a save, gives back false if that is not possible) and move (the trade itself) happen together or not at all. 'ok', 'no' (not possible), 'gone' (the trade has changed), 'net', 'off', 'denied'

@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { G, U, initGfx, loadModel, autoScale, Q } from './gfx.js';
 import { S } from './state.js';
 import { save, set, store, on, emit, tt, cl, mix, PI, hsh } from './util.js';
+import { initPadMenu, padMenu } from './padmenu.js';
+import { initKeep } from './keep.js';
 import { initInput, pollInput, I, took, clearInput, lock, unlock } from './input.js';
 import { build, setMode, regrass, areaAt, update as updateWorld, W, h, floor, normal, clearSpot, ground } from './world.js';
 import { initFx, updateFx, clearFx, FXS, mark, dark, pillar, wave } from './fx.js';
@@ -45,16 +47,16 @@ function setHero(id) {
 const kit = () => { I.charge = S.me.kit.skills.map(s => !!s?.hold); ui.buttons(); }; on('kit', kit);
 on('account', () => { freshBosses(); if (S.screen === 'menu') { setHero(save.hero); if (!stage.on) menuScene(); } });
 // change character in the middle of the game: same place, same share of health
-const swap = id => { const o = S.me, k = o.hp / o.max, m = setHero(id); if (m === o) return; m.setLevel(o.lv); m.hp = Math.max(1, Math.round(m.max * k)); m.place(o.pos.x, o.pos.z, o.pos.y); m.state = o.state === 'swim' ? 'swim' : 'air'; m.ry = o.ry; m.inv = 1; clearInput(); pillar(m.pos, 3, 16, m.h.color, .7); wave(m.pos, 7, m.h.color, .5); audio.say('sel'); }; on('swap', swap);
+const swap = id => { const o = S.me, k = o.hp / o.max, m = setHero(id); if (m === o) return; m.setLevel(o.lv); m.hp = Math.max(1, Math.round(m.max * k)); m.place(o.pos.x, o.pos.z, o.pos.y); m.state = o.state === 'swim' ? 'swim' : 'air'; m.ry = o.ry; m.inv = 1; if (o.para > 0) { m.para = o.para; m.para0 = o.para0; } /* XX XY holds whoever takes over, too */ clearInput(); pillar(m.pos, 3, 16, m.h.color, .7); wave(m.pos, 7, m.h.color, .5); audio.say('sel'); }; on('swap', swap);
 // a skin was put on or taken off: the same character in another body
 on('skin', id => { if (!S.me || S.me.h.id !== id || S.me.skin === worn(id)) return; if (S.screen === 'play') { swap(id); return; } setHero(id); if (stage.on) swapStage(); else menuScene(); });
 on('pickhero', id => { const m = setHero(id); if (stage.on) swapStage(); else if (S.screen === 'menu') menuScene(); return m; });
 let paused = false, near = null, tmark = null, rmark = null, prev = 0, slowmo = 1; const tmp = V(), nv = V();
 
 async function boot() {
-  try { initGfx($('#view')); } catch (e) { bar(0, tt('เครื่องนี้เปิดภาพ 3 มิติไม่ได้ ลองอัปเดตเบราว์เซอร์หรือใช้เบราว์เซอร์อื่น', 'This browser cannot show 3D graphics (WebGL 2). Please update it or try another browser.')); return; }
+  initKeep(); try { initGfx($('#view')); } catch (e) { bar(0, tt('เครื่องนี้เปิดภาพ 3 มิติไม่ได้ ลองอัปเดตเบราว์เซอร์หรือใช้เบราว์เซอร์อื่น', 'This browser cannot show 3D graphics (WebGL 2). Please update it or try another browser.')); return; }
   if (!isOpen(hero(save.hero).id)) save.hero = 'pun'; await fetchHero(save.hero); const L = [['pun', 1], ['boy', 1], ['wit', 1], ['karn', 1], ['paen', 1], ['prize', 1], ['namo', 1], ['laong', 1], ['jai', 1], ['school'], ['shrine'], ['tank'], ['pen'], ['ttube'], ...Object.keys(SKINS).filter(k => dress(SKINS[k].hero) === k).map(k => [SKINS[k].model, 1])]; let n = 0; bar(.03, tt('กำลังเรียกเพื่อน…', 'Calling your friends…'));
-  await Promise.all(L.map(([a, b]) => loadModel(a, b).then(() => bar(.03 + .5 * ++n / L.length)))); bar(.55, tt('กำลังปั้นเกาะ…', 'Building the island…')); await build(k => bar(.55 + .4 * k)); initFood(); initFx(); initMarks(); initInput(); initStage(); initItems(); ui.initUi(); setHero(save.hero); initPeople(); toMenu(); noShadows(); G.r.compile(G.scene, G.cam); bar(1); $('#load').hidden = true; requestAnimationFrame(loop); document.fonts?.ready.then(() => 0); window.ready = true;
+  await Promise.all(L.map(([a, b]) => loadModel(a, b).then(() => bar(.03 + .5 * ++n / L.length)))); bar(.55, tt('กำลังปั้นเกาะ…', 'Building the island…')); await build(k => bar(.55 + .4 * k)); initFood(); initFx(); initMarks(); initInput(); initPadMenu(); initStage(); initItems(); ui.initUi(); setHero(save.hero); initPeople(); toMenu(); noShadows(); G.r.compile(G.scene, G.cam); bar(1); $('#load').hidden = true; requestAnimationFrame(loop); document.fonts?.ready.then(() => 0); window.ready = true;
 }
 // ---- the menu picture: your character in the school yard, camera drifting ----
 on('stage', v => { if (v) { clearMarks(); openStage(); } else if (stage.on) { endStage(); if (S.screen === 'menu') { if (!isOpen(S.me.h.id)) setHero(isOpen(save.hero) ? save.hero : 'pun'); asked = ''; menuScene(); } } });
@@ -91,8 +93,8 @@ let keepT = 0, musT = 0; function marks() {
 export function step(dt) { // one slice of game time
   S.t += dt; updateItems(dt); S.combat = Math.max(0, S.combat - dt); pollInput(dt); const me = S.me; if (S.screen === 'play') { near = nearUse(); marks(); if (!S.arena) digest(dt); me.update(dt); me.h.update(dt); updateFoes(dt); updateJohn(dt); if (!S.arena) updateFarm(dt); if (S.arena) updateArena(dt); else if (W.mode !== 'room') { camps(dt); updateWorldThings(dt); updateFood(dt); } if (!S.arena) updateLoot(dt); } else if (stage.on) stepStage(dt); else { me.state = 'ground'; me.pose = { ...P.cool, hip: Math.sin(S.t * 2) * .02, w: [2.0, .2, .1], ...me.h.rest, head: [0, Math.sin(S.t * .7) * .14, 0] }; me.poseRate = 10; me.actor.ex = Math.sin(S.t * .4) > .3 ? 'smile' : 'open'; me.finish(dt); updateWorldThings(dt); updateFood(dt); }
 }
-function loop(now) {
-  requestAnimationFrame(loop); const raw = Math.min(.25, (now - prev) / 1000 || .016); prev = now; let dt = Math.min(raw, .05); if (paused) { draw(S.me.pos, W.sun, 0); return; } clock(raw); if (!window.__noauto) autoScale(raw); if (FXS.stop > 0) { FXS.stop -= dt; dt *= .06; } dt *= slowmo;
+let still = 0; function loop(now) {
+  requestAnimationFrame(loop); const raw = Math.min(.25, (now - prev) / 1000 || .016); prev = now; let dt = Math.min(raw, .05); try { padMenu(raw); } catch (e) { rescue(e); } if (paused) { if (now - still > 200) { still = now; draw(S.me.pos, W.sun, 0); } return; } /* nothing moves behind a menu: a few pictures a second are enough, and the battery lasts longer */ still = 0; clock(raw); if (!window.__noauto) autoScale(raw); if (FXS.stop > 0) { FXS.stop -= dt; dt *= .06; } dt *= slowmo;
   const n = dt > .026 ? 2 : 1; try { for (let i = 0; i < n; i++) step(dt / n); } catch (e) { rescue(e); } try { frame(dt, raw); } catch (e) { rescue(e); }
 }
 // one mistake in the code must never freeze the game: drop the move that went wrong, bring everybody back and play on

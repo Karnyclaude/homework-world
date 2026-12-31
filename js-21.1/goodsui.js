@@ -13,6 +13,8 @@ export const tile = (id, key, o = {}) => { const b = el('button', 'tile' + (o.di
 export const chips = d => { const u = el('ul', 'fx'); for (const [k, t] of effects(d)) u.append(el('li', k, t)); return u; };
 // what goes into a dish; missing things are red and say who drops them
 export const needs = (id, where = true) => { const u = el('ul', 'needs'); for (const [k, n] of Object.entries(DISH[id].need)) { const li = el('li', has(k) >= n ? 'ok' : ''), d = el('div'); d.append(el('b', '', label(k))); if (where) { const w = el('small'); w.append(tt('ได้จาก', 'From')); for (const f of whoDrops(k).slice(0, 4)) { const i = foe(f); i.title = foeName(f); i.setAttribute('role', 'img'); i.setAttribute('aria-label', foeName(f)); w.append(i); } d.append(w); } li.append(ico(k), d, el('strong', '', `${has(k)}/${n}`)); u.append(li); } return u; };
+// a button that sells many things at once: the first tap asks, the second one does it
+export const bulk = (id, text, coins, go) => { const b = el('button', 'sell bulk'); b.type = 'button'; b.id = id; let on = 0, t = 0; const face = () => { b.replaceChildren(on ? tt('แน่ใจนะ แตะอีกครั้งเพื่อขาย', 'Sure? Tap again to sell') : text, coinTag(coins, 1)); b.classList.toggle('sure', !!on); }; b.onclick = () => { clearTimeout(t); if (on) return go(); on = 1; face(); t = setTimeout(() => { on = 0; if (b.isConnected) face(); }, 3500); }; face(); return b; };
 export const usedIn = id => Object.keys(DISH).filter(k => DISH[k].need?.[id]);
 export const dropsOf = type => Object.keys(DROPS[type] || {});
 void ITEMS; void known;
