@@ -21,12 +21,19 @@
     row.addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); step(e.key === 'ArrowRight' ? 1 : -1); } });
   }
 
+  // the top bar marks the part of the page you are looking at
+  const bar = $('nav')[0], links = new Map($('a', bar).map(a => [document.getElementById(a.hash.slice(1)), a]).filter(q => q[0])); let now = null;
+  const mark = () => { let on = null; for (const [e, a] of links) if (e.getBoundingClientRect().top < innerHeight * .4) on = a; if (on === now) return; now?.removeAttribute('aria-current'); now = on; if (!on) return; on.setAttribute('aria-current', 'true'); const l = on.offsetLeft - bar.offsetLeft; if (l < bar.scrollLeft || l + on.offsetWidth > bar.scrollLeft + bar.clientWidth - 40) bar.scrollTo({ left: l - 40, behavior: calm.matches ? 'auto' : 'smooth' }); };
+  let wait = 0; addEventListener('scroll', () => { wait ||= requestAnimationFrame(() => { wait = 0; mark(); }); }, { passive: true }); mark();
+
   // the limited banners count down to their last minute
   for (const left of $('.num[data-end]')) {
     const say = (en, th) => { $('[lang=en]', left)[0].textContent = en; $('[lang=th]', left)[0].textContent = th; };
-    const count = () => { const m = Math.ceil((Date.parse(left.dataset.end) - Date.now()) / 6e4), d = Math.floor(m / 1440), h = Math.floor(m / 60) % 24, n = m % 60; if (m <= 0) { say('It is over', 'หมดเขตแล้ว'); clearInterval(tick); } else if (d) say(`${d} d ${h} h left`, `เหลือ ${d} วัน ${h} ชม.`); else say(`${h} h ${n} min left`, `เหลือ ${h} ชม. ${n} นาที`); };
+    const count = () => { const m = Math.ceil((Date.parse(left.dataset.end) - Date.now()) / 6e4), d = Math.floor(m / 1440), h = Math.floor(m / 60) % 24, n = m % 60; if (m <= 0) { say('It is over', 'หมดเขตแล้ว'); clearInterval(tick); for (const p of $('p[lang]', left.parentElement)) p.textContent = p.lang === 'th' ? 'ใครได้ไปแล้วเล่นต่อได้เหมือนเดิม ตั๋วที่เหลือยังใช้และแลกกับเพื่อนได้' : 'Everyone who won keeps the character. Tickets that are left can still be used and traded.'; } else if (d) say(`${d} d ${h} h left`, `เหลือ ${d} วัน ${h} ชม.`); else say(`${h} h ${n} min left`, `เหลือ ${h} ชม. ${n} นาที`); };
     const tick = setInterval(count, 2e4); count();
   }
+
+  for (const c of $('.chips[data-over]')) if (Date.now() > Date.parse(c.dataset.over)) for (const s of $('.chip:not(.gold)', c)) s.textContent = s.lang === 'th' ? 'หมดเขตแล้ว' : 'Banner has ended';
 
   // a place on the map brings its card into view
   for (const p of $('.pin')) p.addEventListener('click', e => { e.preventDefault(); const li = document.getElementById(p.hash.slice(1)), row = li.parentElement; for (const q of $('.pin')) q.classList.toggle('now', q === p); row.scrollTo({ left: li.offsetLeft - row.offsetLeft - 4, behavior: calm.matches ? 'auto' : 'smooth' }); const r = row.getBoundingClientRect(); if (r.bottom > innerHeight || r.top < 70) row.scrollIntoView({ block: 'end', behavior: calm.matches ? 'auto' : 'smooth' }); });

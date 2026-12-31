@@ -46,6 +46,6 @@ export function roll10(d = dice()) { for (const id of X10) { if (d < TICKETS[id]
 export function pull10(n, d = dice) { if (!pay(n === 10 ? T10 : T1 * n)) return null; const have = {}, L = []; for (let i = 0; i < n; i++) { const id = roll10(d()); have[id] = have[id] ?? tickets(id); L.push({ id, fresh: !have[id]++ && !isOpen(id) }); } for (const k in have) have[k] = Math.min(999, have[k]); save.tickets = { ...save.tickets, ...have }; save.pulls = int(save.pulls) + n; store(); emit('bag'); return L; }
 
 // ---- the bigger bodies are fetched only when somebody wants to see them ----
-const NEED = { yong: ['yong_uni'], xinn: ['xinn', 'meili'], nn: ['nn', 'freya'], alex: ['alexd'], namo: ['namog'], karn: ['karns'], karnx: ['karna'], brum: ['brum', 'robele'], orbital: [] }, bodies = id => TICKETS[id] ? NEED[id] || [id] : [], busy = {};
+const NEED = { yong: ['yong_uni'], xinn: ['xinn', 'meili'], nn: ['nn', 'freya'], alex: ['alexd'], namo: ['namog'], karn: ['karns'], karnx: ['karna'], brum: ['brum', 'robele'], orbital: [] }, bodies = id => NEED[id] || [id], busy = {};
 const here = m => !!MODELS[m] && !!FACES[m]; export const there = id => bodies(id).every(here);
 export const fetchHero = id => there(id) ? Promise.resolve(true) : busy[id] || (busy[id] = Promise.all(bodies(id).filter(m => !here(m)).map(m => loadModel(m, 1))).then(() => true, () => false).then(v => { delete busy[id]; return v; }));

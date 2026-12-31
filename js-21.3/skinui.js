@@ -35,8 +35,10 @@ export function shopTab(t) { tab = t; drawShop(); }
 const buttons = (one, ten, p1, p10, verb) => { for (const [b, n, p] of [[one, 1, p1], [ten, 10, p10]]) { const e = $(b); e.textContent = ''; e.append(verb(n), coin(p)); e.classList.toggle('poor', coins() < p); } };
 const odd = (id, img, c, name, small, k) => { const r = el('li'), d = el('div'); r.style.setProperty('--c', c); d.append(el('b', '', name), el('small', '', small)); r.append(pic(img, c), d, el('strong', '', k + '%')); return r; };
 const chance = id => { const k = TICKETS[id], n = tickets(id); return odd(id, id, tcolor(id), tname(id), tt(k.tier.th, k.tier.en) + (isOpen(id) ? k.up ? tt(' · อัปเกรดแล้ว', ' · upgraded') : tt(' · เล่นได้แล้ว', ' · unlocked') : n ? tt(` · มีตั๋ว ${n}`, ` · ${n} ticket${n > 1 ? 's' : ''}`) : ''), k.odds); };
+// the big pictures of the banners are only loaded when somebody opens their tab
+const unveil = q => { for (const e of $$(`${q} [data-src],${q} [data-srcset]`)) { if (e.dataset.srcset) { e.srcset = e.dataset.srcset; delete e.dataset.srcset; } else { e.src = e.dataset.src; delete e.dataset.src; } } };
 export function drawShop() {
-  const on = Object.keys(LIM).filter(onSale); if (!tab || LIM[tab] && !on.includes(tab)) tab = on.includes('karn') ? 'karn' : '10'; for (const k in LIM) $(LIM[k].tab).hidden = !on.includes(k); $('#shoptabs').dataset.lim = on.length; clock(); if (LIM[tab]) drawLimited(tab); if (tab === '10') draw10(); for (const t of ['karn', 'krit', '10', '12', 'skins']) { $('#g-' + t).hidden = tab !== t; $('#t-' + t).setAttribute('aria-selected', tab === t); } const verb = n => tt(`หมุน ${n} ครั้ง`, n > 1 ? `Spin ${n} times` : 'Spin once');
+  const on = Object.keys(LIM).filter(onSale); if (!tab || LIM[tab] && !on.includes(tab)) tab = on.includes('karn') ? 'karn' : '10'; for (const k in LIM) $(LIM[k].tab).hidden = !on.includes(k); $('#shoptabs').dataset.lim = on.length; clock(); if (LIM[tab]) drawLimited(tab); if (tab === '10') draw10(); if (tab === '12') unveil('#banner12'); for (const t of ['karn', 'krit', '10', '12', 'skins']) { $('#g-' + t).hidden = tab !== t; $('#t-' + t).setAttribute('aria-selected', tab === t); } const verb = n => tt(`หมุน ${n} ครั้ง`, n > 1 ? `Spin ${n} times` : 'Spin once');
   if (tab === 'skins') drawSkins(verb);
   $('#odds12').replaceChildren(...TIDS.map(chance));
   buttons('#p-one', '#p-ten', T1, T10, n => tt(`สุ่ม ${n} ใบ`, n > 1 ? `Pull ${n} times` : 'Pull once')); purses();
@@ -66,12 +68,12 @@ const LIM = {
 // the time that is left, on the tab and on the picture. It runs only while the shop is open
 let tm = 0; const two = n => String(n).padStart(2, '0');
 function clock() {
-  clearTimeout(tm); if (shown() !== 'shop') return; if (LIM[tab] && !onSale(tab)) { if (!busy && $('#won').hidden) drawShop(); return; } let run = 0;
+  clearTimeout(tm); if (shown() !== 'shop') return; if (Object.keys(LIM).some(k => !$(LIM[k].tab).hidden && !onSale(k))) { if (!busy && $('#won').hidden) drawShop(); else tm = setTimeout(clock, 1000); return; } let run = 0;
   for (const k in LIM) { if (!onSale(k)) continue; run = 1; const Q = LIM[k], s = Math.max(0, Math.floor((ENDS[k] - now()) / 1000)), d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60, t = d ? tt(`${d} วัน ${h} ชม.`, `${d} d ${h} h`) : `${two(h)}:${two(m)}:${two(s % 60)}`; $(Q.tab + ' span').textContent = tt(`เหลือ ${t}`, `${t} left`); $(Q.end).textContent = tt(`ถึง ${Q.until[0]} 23:59 น. · เหลือ ${t}`, `Until ${Q.until[1]}, 23:59 Thai time · ${t} left`); }
   if (run) tm = setTimeout(clock, 1000);
 }
 function drawLimited(k) {
-  const Q = LIM[k], P = LIMIT[k].pity, who = tt(...Q.who); for (const e of $$(`${Q.ban} [data-src],${Q.ban} [data-srcset]`)) { if (e.dataset.srcset) { e.srcset = e.dataset.srcset; delete e.dataset.srcset; } else { e.src = e.dataset.src; delete e.dataset.src; } } if (k === 'krit') $('#k-draft').hidden = released('krit'); buttons(Q.one, Q.ten, K1, K10, n => tt(`อัญเชิญ ${n} ครั้ง`, `Summon ×${n}`)); const p = pityOf(k), left = P - p, zero = el('li', 'none'), z = el('div'); z.append(el('b', '', tt('ไม่ได้อะไร', 'Fail')), el('small', '', tt('ไม่ได้อะไรเลย', 'Nothing at all'))); zero.append(el('i', 'shot', k === 'karn' ? '✕' : '0'), z, el('strong', '', failOf(k) + '%'));
+  const Q = LIM[k], P = LIMIT[k].pity, who = tt(...Q.who); unveil(Q.ban); if (k === 'krit') $('#k-draft').hidden = released('krit'); buttons(Q.one, Q.ten, K1, K10, n => tt(`อัญเชิญ ${n} ครั้ง`, `Summon ×${n}`)); const p = pityOf(k), left = P - p, zero = el('li', 'none'), z = el('div'); z.append(el('b', '', tt('ไม่ได้อะไร', 'Fail')), el('small', '', tt('ไม่ได้อะไรเลย', 'Nothing at all'))); zero.append(el('i', 'shot', k === 'karn' ? '✕' : '0'), z, el('strong', '', failOf(k) + '%'));
   $(Q.odds).replaceChildren(...[...LIMIT[k].odds].reverse().map(q => { const r = chance(q[0]); r.classList.add('l-' + q[0]); return r; }), zero);
   $(Q.pity + ' b').textContent = left > 1 ? tt(`การันตีได้${who}ภายใน ${comma(left)} ครั้ง`, `${who} for sure within ${comma(left)} summons`) : tt(`ครั้งหน้าได้${who}แน่นอน!`, `The next summon is ${who} for sure!`); $(Q.pity + ' span').textContent = `${comma(p)} / ${comma(P)}`; $(Q.pity + ' u').style.width = p / P * 100 + '%';
   const X = LIMIT[k].top; if (X) { const t = topOf(k), more = X.pity - t, n = tname(X.id), o = Q.pity + 'x'; $(o + ' b').textContent = more > 1 ? tt(`การันตีได้${n}ภายใน ${comma(more)} ครั้ง`, `${n} for sure within ${comma(more)} summons`) : tt(`ครั้งหน้าได้${n}แน่นอน!`, `The next summon is ${n} for sure!`); $(o + ' span').textContent = `${comma(t)} / ${comma(X.pity)}`; $(o + ' u').style.width = t / X.pity * 100 + '%'; }
@@ -132,7 +134,7 @@ function tickets12(L, best, myth) {
 }
 // ---- the /10 gacha: a ticket every time ----
 function draw10() {
-  for (const e of $$('#banner10 [data-src],#banner10 [data-srcset]')) { if (e.dataset.srcset) { e.srcset = e.dataset.srcset; delete e.dataset.srcset; } else { e.src = e.dataset.src; delete e.dataset.src; } } buttons('#x-one', '#x-ten', T1, T10, n => tt(`อัญเชิญ ${n} ครั้ง`, `Summon ×${n}`)); $('#odds10').replaceChildren(...X10.map(chance));
+  unveil('#banner10'); buttons('#x-one', '#x-ten', T1, T10, n => tt(`อัญเชิญ ${n} ครั้ง`, `Summon ×${n}`)); $('#odds10').replaceChildren(...X10.map(chance));
 }
 async function summon10(n) {
   if (busy) return; // like Krit's banner: with an account, and stored online before anybody sees what came out

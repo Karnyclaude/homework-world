@@ -34,8 +34,11 @@ const WHO = { ...GIRLS, best: BEST, meili: MEILI, freya: FREYA, pun: PAWN, pan: 
 export const allies = [], shots = []; let ready = null;
 // the extra models are fetched the first time they can be needed
 export const loadGirls = () => ready || (ready = Promise.all([...Object.keys(GIRLS).filter(k => !MODELS[k]).map(k => loadModel(k, 1)), ...['heartbow', 'staff', 'trident', 'carrot', 'spatula', 'wok', 'bunny'].filter(k => !MODELS[k]).map(k => loadModel(k))]).catch(() => { ready = null; }));
-export const loadBest = () => loadModel('best', 1), loadRobele = () => MODELS.robele && FACES.robele ? null : loadModel('robele', 1);
+let best = null; // Best comes while Prize is already playing
+export const loadBest = () => has('best') ? null : best || (best = loadModel('best', 1).catch(() => { }).then(() => { best = null; })), loadRobele = () => MODELS.robele && FACES.robele ? null : loadModel('robele', 1);
 export const has = k => MODELS[k] && FACES[k];
+// a helper whose body is still on its way: the ability says so and stays ready
+export const wait4 = (k, get) => { if (k ? has(k) : Object.keys(GIRLS).some(has)) return ''; get(); return tt('เพื่อนกำลังเดินทางมา ลองใหม่อีกแป๊บ', 'Your friend is still on the way. Try again in a moment.'); };
 let lastOne = '';
 // n different girls at random, none of them already here; a single one is never the same twice in a row
 export function choose(n) { let L = Object.keys(GIRLS).filter(k => has(k) && !allies.some(a => a.id === k && !a.out)); if (n === 1 && L.length > 1) L = L.filter(k => k !== lastOne); const o = []; while (o.length < n && L.length) o.push(L.splice(Math.floor(Math.random() * L.length), 1)[0]); if (n === 1) lastOne = o[0]; return o; }

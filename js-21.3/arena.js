@@ -7,15 +7,17 @@ import { MODELS, loadModel } from './gfx.js';
 let log = [], total = 0, best = 0, el;
 const put = (type, x, z, lv, o) => { const e = spawn(type, x, z, lv, o); if (type === 'dummy') { e.ry = 0; e.hop = 0; } else { e.home.set(x, 0, z); } return e; };
 const MORE = ['ball', 'lancer', 'beaker', 'eraser', 'clock', 'stapler', 'paint', 'magnet', 'ghost', 'donut', 'crab', 'calc', 'hilite', 'xlet', 'cell', 'helix', 'seq'];
+// the bodies of the bosses are only loaded when somebody needs them
+const teacher = (type, z) => { const go = () => { if (!S.arena || type === 'john' && S.enemies.some(e => e.type === 'john')) return; const e = put(type, 0, z, S.me.lv); e.home.set(0, 0, 0); }; if (MODELS[type]) go(); else loadModel(type, 1).then(go, () => emit('toast', tt('โหลดบอสไม่ได้ เช็กเน็ตแล้วลองใหม่', 'Could not load this boss. Check your connection and try again.'))); };
 const callFoe = type => { const n = TYPE[type].elite ? 1 : type === 'xlet' ? 4 : 3; for (let i = 0; i < n; i++) put(type, (i - (n - 1) / 2) * 9, -20, S.me.lv); };
 export const SETS = {
   basic: () => { put('dummy', 0, -8, S.me.lv, { shield: 0 }).endless = 1; for (const s of [-1, 1]) put('dummy', s * 9, -11, S.me.lv, { shield: 0 }).endless = 1; },
   shield: () => { for (const x of [-7, 7]) put('dummy', x, -12, S.me.lv, { shield: 1 }).endless = 1; },
   weak: () => { for (let i = 0; i < 4; i++) put('dummy', -12 + i * 8, -20, S.me.lv, { shield: 0, hp: .08 }); },
   slime: () => { for (let i = 0; i < 5; i++) put('slime', Math.cos(i * 1.26) * 14, -14 + Math.sin(i * 1.26) * 10, S.me.lv); },
-  knight: () => { for (const x of [-6, 6]) put('knight', x, -20, S.me.lv); }, jelly: () => { for (let i = 0; i < 4; i++) put(i % 2 ? 'floss' : 'jelly', -12 + i * 8, -20, S.me.lv); }, king: () => put('king', 0, -24, S.me.lv), golem: () => put('golem', 0, -24, S.me.lv), boy: () => { const e = put('boy', 0, -24, S.me.lv); e.home.set(0, 0, 0); }, wit: () => { const e = put('wit', 0, -24, S.me.lv); e.home.set(0, 0, 0); },
+  knight: () => { for (const x of [-6, 6]) put('knight', x, -20, S.me.lv); }, jelly: () => { for (let i = 0; i < 4; i++) put(i % 2 ? 'floss' : 'jelly', -12 + i * 8, -20, S.me.lv); }, king: () => put('king', 0, -24, S.me.lv), golem: () => put('golem', 0, -24, S.me.lv), boy: () => teacher('boy', -24), wit: () => teacher('wit', -24),
   cram: () => { for (let i = 0; i < 4; i++) put(i % 2 ? 'bulb' : 'tome', -12 + i * 8, -20, S.me.lv); }, prof: () => put('prof', 0, -24, S.me.lv),
-  john: () => { const go = () => { if (!S.arena || S.enemies.some(e => e.type === 'john')) return; const e = put('john', 0, -20, S.me.lv); e.home.set(0, 0, 0); }; if (MODELS.john) go(); else loadModel('john', 1).then(go, () => { }); } // his model is only loaded when somebody needs it
+  john: () => teacher('john', -20)
 };
 export function openArena(root) {
   el = root; log = []; total = best = 0; const b = (k, th, en) => `<button data-set="${k}" id="ar-${k}">${tt(th, en)}</button>`;

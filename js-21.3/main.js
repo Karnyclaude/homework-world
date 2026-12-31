@@ -1,6 +1,6 @@
 // Start-up, the game loop, and moving between the menu, the island and the training arena
 import * as THREE from 'three';
-import { G, U, initGfx, loadModel, autoScale, Q } from './gfx.js';
+import { G, U, initGfx, loadModel, autoScale, Q, MODELS } from './gfx.js';
 import { S } from './state.js';
 import { save, set, store, on, emit, tt, cl, mix, PI, hsh } from './util.js';
 import { initPadMenu, padMenu } from './padmenu.js';
@@ -52,12 +52,14 @@ const swap = id => { const o = S.me, k = o.hp / o.max, m = setHero(id); if (m ==
 // a skin was put on or taken off: the same character in another body
 on('skin', id => { if (!S.me || S.me.h.id !== id || S.me.skin === worn(id)) return; if (S.screen === 'play') { swap(id); return; } setHero(id); if (stage.on) swapStage(); else menuScene(); });
 on('pickhero', id => { const m = setHero(id); if (stage.on) swapStage(); else if (S.screen === 'menu') menuScene(); return m; });
+on('weak', () => { if (!window.ready) $('#loadmsg').textContent = navigator.onLine ? tt('เน็ตไม่ค่อยดี กำลังลองใหม่…', 'Weak connection, trying again…') : tt('ไม่มีเน็ต รอเน็ตกลับมาอยู่…', 'No connection. Waiting for it to come back…'); });
 let paused = false, near = null, tmark = null, rmark = null, prev = 0, slowmo = 1; const tmp = V(), nv = V();
 
 async function boot() {
-  initKeep(); initComfort(); try { initGfx($('#view')); } catch (e) { bar(0, tt('เครื่องนี้เปิดภาพ 3 มิติไม่ได้ ลองอัปเดตเบราว์เซอร์หรือใช้เบราว์เซอร์อื่น', 'This browser cannot show 3D graphics (WebGL 2). Please update it or try another browser.')); return; }
-  if (!isOpen(hero(save.hero).id)) save.hero = 'pun'; await fetchHero(save.hero); const L = [['pun', 1], ['boy', 1], ['wit', 1], ['karn', 1], ['paen', 1], ['prize', 1], ['namo', 1], ['laong', 1], ['jai', 1], ['school'], ['shrine'], ['tank'], ['pen'], ['ttube'], ...Object.keys(SKINS).filter(k => dress(SKINS[k].hero) === k).map(k => [SKINS[k].model, 1])]; let n = 0; bar(.03, tt('กำลังเรียกเพื่อน…', 'Calling your friends…'));
-  await Promise.all(L.map(([a, b]) => loadModel(a, b).then(() => bar(.03 + .5 * ++n / L.length)))); bar(.55, tt('กำลังปั้นเกาะ…', 'Building the island…')); await build(k => bar(.55 + .4 * k)); initFood(); initFx(); initMarks(); initInput(); initPadMenu(); initStage(); initItems(); ui.initUi(); setHero(save.hero); initPeople(); toMenu(); noShadows(); G.r.compile(G.scene, G.cam); bar(1); $('#load').hidden = true; requestAnimationFrame(loop); document.fonts?.ready.then(() => 0); window.ready = true;
+  window.booted = 1; initKeep(); initComfort(); try { initGfx($('#view')); } catch (e) { bar(0, tt('เครื่องนี้เปิดภาพ 3 มิติไม่ได้ ลองอัปเดตเบราว์เซอร์หรือใช้เบราว์เซอร์อื่น', 'This browser cannot show 3D graphics (WebGL 2). Please update it or try another browser.')); return; }
+  if (!isOpen(hero(save.hero).id)) save.hero = 'pun'; await fetchHero(save.hero); const L = [['pun', 1], ['school'], ['shrine'], ['tank'], ['pen'], ['ttube'], ...Object.keys(SKINS).filter(k => k === dress(save.hero)).map(k => [SKINS[k].model, 1])]; /* only what the first picture needs: friends, bosses and other skins come while the menu is open, or when they are needed */ let n = 0; bar(.03, tt('กำลังเรียกเพื่อน…', 'Calling your friends…'));
+  await Promise.all(L.map(([a, b]) => loadModel(a, b, 1e9).then(() => bar(.03 + .5 * ++n / L.length)))); bar(.55, tt('กำลังปั้นเกาะ…', 'Building the island…')); await build(k => bar(.55 + .4 * k)); initFood(); initFx(); initMarks(); initInput(); initPadMenu(); initStage(); initItems(); ui.initUi(); setHero(save.hero); initPeople(); toMenu(); noShadows(); G.r.compile(G.scene, G.cam); bar(1); $('#load').hidden = true; requestAnimationFrame(loop); document.fonts?.ready.then(() => 0); window.ready = true; try { sessionStorage.removeItem('hw-tries'); } catch (e) { /* not kept */ }
+  if (!navigator.connection?.saveData) setTimeout(async () => { for (const k of ['boy', 'wit']) if (!MODELS[k]) await loadModel(k, 1, 3).catch(() => { }); }, 6000); // the first two bosses, while there is time
 }
 // ---- the menu picture: your character in the school yard, camera drifting ----
 on('stage', v => { if (v) { clearMarks(); openStage(); } else if (stage.on) { endStage(); if (S.screen === 'menu') { if (!isOpen(S.me.h.id)) setHero(isOpen(save.hero) ? save.hero : 'pun'); asked = ''; menuScene(); } } });

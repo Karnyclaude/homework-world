@@ -1,6 +1,6 @@
 // Renderer, cartoon shading, ink outlines, shadows that lie on the hills, and the model loader
 import * as THREE from 'three';
-import { cl, set, emit } from './util.js';
+import { cl, set, emit, again, getJson } from './util.js';
 THREE.ColorManagement.enabled = false;
 export const NB = 16; // most bones a figure may have
 export const SUN = new THREE.Vector3(.5, .78, .42).normalize();
@@ -132,8 +132,8 @@ export function flockOf(geo, n) {
 }
 // ---- baked models from the movie ----
 export const MODELS = {}, FACES = {};
-export async function loadModel(id, face) {
-  const [j, t] = await Promise.all([fetch(`assets/models/${id}.json`).then(r => { if (!r.ok) throw Error(id + ' ' + r.status); return r.json(); }), face ? new Promise((ok, no) => new THREE.TextureLoader().load(`assets/models/${id}_face.webp`, ok, null, () => no(Error(id + ' face')))) : null]);
+export async function loadModel(id, face, most) {
+  const [j, t] = await Promise.all([getJson(`assets/models/${id}.json`, most), face ? again(() => new Promise((ok, no) => new THREE.TextureLoader().load(`assets/models/${id}_face.webp`, ok, null, () => no(Error(id + ' face')))), most) : null]);
   j.geo = unpack(j); delete j.b64; MODELS[id] = j; if (t) { t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; FACES[id] = t; }
 }
 export function prop(id, o = {}) { const j = MODELS[id], g = thing(j.geo, { own: 1, scale: j.scale, ...o }); return g; }

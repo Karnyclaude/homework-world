@@ -21,6 +21,10 @@ export const noise = (x, y) => {
 export const fbm = (x, y, o = 4) => { let s = 0, a = .5; for (let i = 0; i < o; i++) { s += a * noise(x, y); x = x * 2.03 + 17.3; y = y * 2.03 - 9.1; a *= .5; } return s; };
 export const rng = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
+// ---- files over a weak connection: what does not arrive is asked for again, with longer and longer breaks. A file that does not exist (404) is not ----
+export const again = async (get, most = 6) => { for (let n = 0; ; n++) try { return await get(n); } catch (e) { if (e?.gone || n + 1 >= most) throw e; emit('weak', n); await new Promise(r => { const t = setTimeout(r, Math.min(6000, 500 * 2 ** n) * (.75 + Math.random() * .5)); if (!navigator.onLine) addEventListener('online', () => { clearTimeout(t); r(); }, { once: true }); }); } };
+export const getJson = (u, most) => again(n => fetch(u, n > 1 ? { cache: 'reload' } : {}).then(r => { if (r.ok) return r.json(); const e = Error(u.split('/').pop() + ' ' + r.status); e.gone = r.status === 404; throw e; }), most);
+
 // ---- settings and saves. Every player account has its own save; without an account the first key is used ----
 const KEY = 'kruboy-homework-world', dev = (navigator.language || 'th').toLowerCase().startsWith('th') ? 'th' : 'en';
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -38,7 +42,10 @@ export const write = (k, o) => { try { localStorage.setItem(k, JSON.stringify(o)
 // acc.cur: the account that is signed in ('' = none) · acc.list: { id, name, pin, hero, lv }
 export const acc = { v: 1, cur: '', list: [] }; { const a = read(KEY + '-acc'); if (a && a.v === 1 && Array.isArray(a.list)) { acc.list = a.list.filter(q => q && q.id && typeof q.name === 'string'); acc.cur = acc.list.some(q => q.id === a.cur) ? a.cur : ''; } }
 export const storeAcc = () => write(KEY + '-acc', acc);
-const slot = id => KEY + (id ? '-acc-' + id : ''), fit = a => a && a.v === 1 ? { ...NEW(), ss: 0, ...a, earned: a.earned ?? guess(a), k0: a.k0 ?? start0(a) } : null;
+// whatever is broken in a save (a number where a list belongs, text where a number belongs) is left out, so one bad field never stops the game or the admin's list of players
+const MORE = { nick: '', title: '', titles: [], tips: [], hunts: 0, huntLv: 0, upto: 0, at: 0, g: {} }, isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+export const sound = a => { const B = { ...NEW(), ...MORE }; for (const k of Object.keys(a)) { if (!Object.hasOwn(B, k)) continue; const v = a[k], d = B[k]; if (k === 'pos' ? v === null || Array.isArray(v) || isObj(v) : k === 'day' ? v === null || isObj(v) && Array.isArray(v.p) && Number.isFinite(v.d) : Array.isArray(d) ? Array.isArray(v) : isObj(d) ? isObj(v) : typeof d === 'number' ? Number.isFinite(v) && (v >= 0 || k === 'k0') : typeof d === 'boolean' || typeof v === typeof d) continue; delete a[k]; } for (const k of ['kr', 'kn', 'tr', 'gifts']) if (a[k]) a[k] = a[k].filter(isObj); return a; };
+const slot = id => KEY + (id ? '-acc-' + id : ''), fit = a => isObj(a) && a.v === 1 && sound(a) ? { ...NEW(), ss: 0, ...a, earned: a.earned ?? guess(a), k0: a.k0 ?? start0(a) } : null;
 export const start0 = a => Math.round((a.coins || 0) + (a.paid || 0) - (a.extra || 0) - (a.earned ?? guess(a))); // coins that were there before the counting began
 export const made = a => (a?.pulls || 0) + (a?.spins || 0) + (a?.swaps || 0); // summons of all kinds and steps of trades: this number only goes up
 // a save from before the leaderboard: count the coins from what was beaten, opened and finished

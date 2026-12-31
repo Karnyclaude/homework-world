@@ -1,6 +1,7 @@
 // "Continue with Google" for the version of the game on its own website (Firebase sign-in and Firestore).
 // data/web.json holds the address of that website and the public settings of the Firebase project; without them, or inside Claude, there is no Google button.
 // What is stored online is only the save, under the player's own number. The name and mail address of the Google account are never written into it.
+import { sound, again } from './util.js';
 const V = './vendor/firebase-'; let cfg = null, web = '', lib = null, loading = null, auth = null, base = null; const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 let misses = 0, tell = () => { }; export const offline = () => misses > 0 && !cfg, onMiss = f => { tell = f; if (misses) f(); };
 // settings: { apiKey, authDomain, projectId, appId }
@@ -16,7 +17,7 @@ async function calm() { const end = performance.now() + 20000; while (!window.re
 const stored = () => new Promise(ok => { try { const r = indexedDB.open('firebaseLocalStorageDb'); r.onupgradeneeded = () => r.transaction.abort(); r.onerror = () => ok(false); r.onsuccess = () => { const d = r.result, end = v => { d.close(); ok(v); }; try { const q = d.transaction('firebaseLocalStorage').objectStore('firebaseLocalStorage').getAllKeys(); q.onsuccess = () => end(q.result.some(k => String(k).startsWith('firebase:authUser:'))); q.onerror = () => end(false); } catch (e) { end(false); } }; } catch (e) { ok(false); } });
 export function load() {
   return loading ||= settings.then(async c => {
-    if (!c) return false; const [A, U, F] = await Promise.all([import(V + 'app.js'), import(V + 'auth.js'), import(V + 'firestore-lite.js')]); await calm(); for (let go = 0; ; go++) { const app = A.initializeApp({ apiKey: c.apiKey, authDomain: c.authDomain || `${c.projectId}.firebaseapp.com`, projectId: c.projectId, appId: c.appId });
+    if (!c) return false; await Promise.all(['app.js', 'auth.js', 'firestore-lite.js'].map(f => again(() => fetch(new URL(V + f, import.meta.url)).then(r => { if (!r.ok) throw Error(f); return r.arrayBuffer(); })))); const [A, U, F] = await Promise.all([import(V + 'app.js'), import(V + 'auth.js'), import(V + 'firestore-lite.js')]); await calm(); for (let go = 0; ; go++) { const app = A.initializeApp({ apiKey: c.apiKey, authDomain: c.authDomain || `${c.projectId}.firebaseapp.com`, projectId: c.projectId, appId: c.appId });
     // three places to remember the sign-in, the first one that works is used
     auth = U.initializeAuth(app, { persistence: [U.indexedDBLocalPersistence, U.browserLocalPersistence, U.inMemoryPersistence], popupRedirectResolver: U.browserPopupRedirectResolver }); base = F.getFirestore(app); lib = { U, F };
     if (local && c.emulator) { U.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); F.connectFirestoreEmulator(base, '127.0.0.1', 8085); }
@@ -28,7 +29,7 @@ export const loaded = () => !!auth;
 export async function signIn(fake) { const { U } = lib; if (fake && local && cfg.emulator) return (await U.signInWithCredential(auth, U.GoogleAuthProvider.credential(JSON.stringify(fake)))).user; const p = new U.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); return (await U.signInWithPopup(auth, p)).user; }
 export const signOut = () => auth ? lib.U.signOut(auth) : Promise.resolve();
 // the save: one document per player. The time of the last change tells when another device has saved in between
-const ref = () => lib.F.doc(base, 'saves', auth.currentUser.uid), open = s => { try { const d = s.exists() ? JSON.parse(s.data().data) : null; return d && d.v === 1 ? d : null; } catch (e) { return null; } };
+const ref = () => lib.F.doc(base, 'saves', auth.currentUser.uid), open = s => { try { const d = s.exists() ? JSON.parse(s.data().data) : null; return d && d.v === 1 ? sound(d) : null; } catch (e) { return null; } };
 // lv: only a check field, the real level is in data; rules from before level 1000 stop at 500. n: summons made, s: season, m: the last thing the admin did to this save. The rules check them, so an old save can't be put back. legacy: rules from before that don't know these fields
 let legacy = false; export const old = () => legacy;
 const pack = s => ({ v: 1, at: Math.round(s.at || Date.now()), lv: Math.min(500, Math.round(s.lv || 0)), data: JSON.stringify(s), ...(legacy ? {} : { n: Math.round((s.pulls || 0) + (s.spins || 0) + (s.swaps || 0)), s: s.ss || 0, m: s.mo || 0 }) });
@@ -61,7 +62,7 @@ export function store() {
 const int = v => Math.max(0, Math.floor(Number(v)) || 0), denied = e => /permission/i.test(String(e?.code || '')), mark = d => { const q = d?.data?.() || {}; return { m: int(q.m), ban: q.ban === true, why: String(q.why || '').slice(0, 160), acts: (Array.isArray(q.acts) ? q.acts : []).map(a => ({ m: int(a?.m), k: String(a?.k || ''), why: String(a?.why || '').slice(0, 160), at: int(a?.at) })) }; };
 export async function standing() { const F = lib.F, st = { season: 0, m: 0, ban: false, why: '', acts: [] }; try { const d = await F.getDoc(F.doc(base, 'state', 'game')); legacy = false; if (d.exists()) st.season = int(d.data().season); } catch (e) { if (!denied(e)) throw e; legacy = true; return st; } const u = auth.currentUser; return u ? { ...st, ...mark(await F.getDoc(F.doc(base, 'mods', u.uid))) } : st; }
 // the admin's side: 100 saves at a time, the newest first
-export async function people(after) { const F = lib.F, r = await F.getDocs(F.query(F.collection(base, 'saves'), F.orderBy('at', 'desc'), ...(after ? [F.startAfter(after)] : []), F.limit(100))); return { list: r.docs.map(d => ({ uid: d.id, s: open(d) })).filter(q => q.s), last: r.docs.length === 100 ? r.docs[99] : null }; }
+export async function people(after) { const F = lib.F, r = await F.getDocs(F.query(F.collection(base, 'saves'), F.orderBy('at', 'desc'), ...(after ? [F.startAfter(after)] : []), F.limit(100))); return { list: r.docs.map(d => { const o = d.data(); return { uid: d.id, s: open(d) || sound({ v: 1, at: o.at, lv: o.lv, ss: o.s, mo: o.m, broken: 1 }) }; }), last: r.docs.length === 100 ? r.docs[99] : null }; }
 export async function marks() { const r = await lib.F.getDocs(lib.F.collection(base, 'mods')); return new Map(r.docs.map(d => [d.id, mark(d)])); }
 // Firebase never answers when the sign-in can't be renewed in the middle of a change (no connection), so the admin's changes give up after 20 seconds
 const firm = go => Promise.race([lib.F.runTransaction(base, go), new Promise((_, no) => setTimeout(() => no(Error('timeout')), 20000))]);
