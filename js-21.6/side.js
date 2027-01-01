@@ -6,7 +6,7 @@ import { W, floor, h, clearSpot, solid } from './world.js';
 import { clock } from './release.js';
 import { save, store, tt, emit, on, cl, mix, rnd, turn, rng, PI, TAU } from './util.js';
 import { burst, wave, spark, dust, num, mark as ringOn, shake } from './fx.js';
-import { CAMPS, BOSSES, TYPE, spawn, remove, lvFor } from './enemies.js';
+import { CAMPS, BOSSES, TYPE, spawn, remove, lvFor, campReady } from './enemies.js';
 import { ISLES } from './isles.js';
 import { letterGeo } from './dna.js';
 import { need } from './player.js';
@@ -122,13 +122,14 @@ on('account', () => { drop(); scan = 0; told.clear(); for (const q of active()) 
 // where a job is taking you right now
 const isleOf = (x, z) => ISLES.find(q => Math.hypot(x - q.C_.x, z - q.C_.z) < 235)?.ID || 'home';
 const fits = (q, type, isle) => { const T = TYPE[type]; return q.types ? q.types.includes(type) : q.type ? q.type === type : T.tame ? false : q.isle ? isle === q.isle : q.elite ? !!(T.elite || T.boss) : !!q.any; };
-const lairs = f => near(CAMPS.filter(c => { c.isle ??= isleOf(c.x, c.z); return f(c); }).map(c => [c.x, c.z])) || null;
+// m: which monsters count (type, camp), ok: which camps do. First the camps where one of them stands right now or will when you get there; if all are resting, the nearest one
+const lairs = (m, ok = () => true) => { const p = S.me.pos, L = CAMPS.filter(c => { c.isle ??= isleOf(c.x, c.z); return ok(c) && c.n.some(t => m(t, c)); }), full = L.filter(c => c.on ? S.enemies.some(e => e.camp === c && !e.dead && !e.gone && m(e.type, c)) : campReady(c, Math.hypot(c.x - p.x, c.z - p.z))); return near((full.length ? full : L).map(c => [c.x, c.z])) || null; };
 // the best place to gain levels right now
-const grind = () => { const l = level(); if (l >= 60) return lairs(c => c.isle === (l >= 100 && isleOf(S.me.pos.x, S.me.pos.z) === 'dna' ? 'dna' : 'cram')); const L = CAMPS.filter(c => !c.tame && c.L <= l + 2 && (c.isle ??= isleOf(c.x, c.z)) === 'home').sort((a, b) => b.L - a.L)[0]; return L ? [L.x, L.z] : null; };
+const grind = () => { const l = level(); if (l >= 60) return lairs(() => true, c => c.isle === (l >= 100 && isleOf(S.me.pos.x, S.me.pos.z) === 'dna' ? 'dna' : 'cram')); const L = CAMPS.filter(c => !c.tame && c.L <= l + 2 && (c.isle ??= isleOf(c.x, c.z)) === 'home').sort((a, b) => b.L - a.L)[0]; return L ? [L.x, L.z] : null; };
 export function spotOf(q) {
   const him = () => { const n = giver(q); return n ? [n.x, n.z, n.y] : null; }; if (!q.main && state(q) !== 'on') return radio(q) && state(q) === 'ready' ? null : him(); if (live[q.id]) return live[q.id].spot(); if (q.k === 'give') return near(S.npcs.filter(n => q.to.includes(n.id) && !(mask(q) >> q.to.indexOf(n.id) & 1)).map(n => [n.x, n.z, n.y])); if (q.k === 'bring' || q.k === 'cook' || q.k === 'eat') return near(W.spots.food.map(f => [f.x, f.z, f.y])); if (q.k === 'quiz') return him();
-  if (q.k === 'kill' || q.k === 'stage') { const b = BOSSES.find(b => b.type === q.type); return b ? [b.x, b.z] : lairs(c => c.n.some(t => fits(q, t, c.isle)) || q.type === 'jelly' && c.n.includes('king')) || q.spot; }
-  if (q.k === 'stat') return q.what === 'lv' ? grind() : lairs(c => c.n.some(t => FOES.includes(t) && !save.beat?.[t])); if (q.at) return near(Array.isArray(q.at[0]) ? q.at : [q.at]); return q.spot || null;
+  if (q.k === 'kill' || q.k === 'stage') { const b = BOSSES.find(b => b.type === q.type); return b ? [b.x, b.z] : lairs((t, c) => fits(q, t, c.isle) || q.type === 'jelly' && t === 'king', c => !q.low || c.L <= Math.max(8, level() + 3)) || q.spot; }
+  if (q.k === 'stat') return q.what === 'lv' ? grind() : lairs(t => FOES.includes(t) && !save.beat?.[t]); if (q.at) return near(Array.isArray(q.at[0]) ? q.at : [q.at]); return q.spot || null;
 }
 export const lineOf = q => { const s = state(q); if (s === 'ready') { if (radio(q)) return tt('รับรางวัลในสมุดเควสต์', 'Collect the reward in your quest book'); const n = giver(q); return tt('กลับไปหา ', 'Go back to ') + tt(n.name.th, n.name.en); } const c = q.k === 'bounce' ? S.combo || 0 : count(q); return tt(...q.do) + (q.repeat ? ' ' + tt(TYPE[q.type].th, TYPE[q.type].en) : '') + (q.k === 'find' && s === 'on' ? ' · ' + tt(...q.clue[Math.min(c, q.n - 1)]) : '') + (q.n > 1 ? ` ${Math.min(c, q.n)}/${q.n}` : ''); };
 

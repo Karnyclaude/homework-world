@@ -1,10 +1,10 @@
 // One set of game inputs from touch, keyboard + mouse, or a game controller
-import { cl, set, emit } from './util.js';
+import { cl, set, emit, on } from './util.js';
+import { actionOf } from './keys.js';
 export const I = { x: 0, y: 0, lx: 0, ly: 0, hold: {}, hit: {}, mode: matchMedia('(pointer: coarse)').matches ? 'touch' : 'key', on: false, aim: null, zoom: 0, charge: [], drop: false };
 const $ = s => document.querySelector(s), K = {}; export const press = a => { I.hit[a] = true; I.hold[a] = true; }, release = a => { I.hold[a] = false; };
 export const took = a => { const v = I.hit[a]; I.hit[a] = false; return !!v; };
-export const KEYS = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right', Space: 'jump', ShiftLeft: 'dash', ShiftRight: 'dash', KeyJ: 'atk', Digit1: 's1', Digit2: 's2', Digit3: 's3', KeyQ: 's1', KeyE: 's2', KeyR: 's3', KeyF: 'use', KeyT: 'target', Tab: 'target', KeyM: 'map', Escape: 'menu', KeyP: 'menu', ArrowLeft: 'camL', ArrowRight: 'camR', ArrowDown: 'down', KeyC: 'drop', KeyL: 'log', KeyB: 'bag', KeyI: 'bag', KeyG: 'eat' };
-const SCREENS = new Set(['menu', 'map', 'log', 'bag']); // these keys also close what they opened
+const SCREENS = new Set(['menu', 'map', 'log', 'bag']), WALK = new Set(['up', 'down', 'left', 'right']); // the screens' keys also close what they opened
 const mode = m => { if (I.mode !== m) { I.mode = m; document.body.dataset.input = m; emit('input', m); } };
 // nolock: the browser did not give the mouse, so the free mouse turns the camera. For a moment after Esc every browser says no: then it is asked again by itself, and with every click
 // want: whether the game still wants the mouse when the browser finally gives it. Without this a menu opened in that moment had no mouse at all
@@ -12,11 +12,13 @@ let freed = -1e9, retry = 0, want = false; export const lock = () => { clearTime
 export const unlock = () => { clearTimeout(retry); want = false; if (document.pointerLockElement) document.exitPointerLock(); };
 export function initInput() {
   document.body.dataset.input = I.mode;
-  addEventListener('keydown', e => { if (e.target.matches?.('input,select,textarea') || e.ctrlKey || e.metaKey || e.altKey) return; const a = KEYS[e.code]; if (!a) return; mode('key'); if (I.on || SCREENS.has(a)) { e.preventDefault(); if (!e.repeat) { K[a] = 1; press(a); emit('key', a); } } });
-  addEventListener('keyup', e => { const a = KEYS[e.code]; if (a) { K[a] = 0; release(a); } if (e.key === 'Meta') for (const k in K) if (K[k]) { K[k] = 0; release(k); } /* a Mac never tells when a key is let go together with Cmd */ }); addEventListener('blur', () => { for (const k in K) K[k] = 0; I.hold = {}; stick(null); });
+  // two keys may do the same (W and the arrow up, 1 and Q): an action ends when the last of them is let go
+  const held = new Set(), down = (c, a) => { held.add(c); K[a] = 1; press(a); }, lift = c => { if (!held.delete(c)) return; const a = actionOf(c); for (const q of held) if (actionOf(q) === a) return; K[a] = 0; release(a); }, free = () => { held.clear(); for (const k in K) if (K[k]) { K[k] = 0; release(k); } }; on('keys', free);
+  addEventListener('keydown', e => { if (e.target.matches?.('input,select,textarea') || e.ctrlKey || e.metaKey || e.altKey) return; const a = actionOf(e.code); if (!a) return; mode('key'); if (I.on || SCREENS.has(a)) { e.preventDefault(); if (!e.repeat) { down(e.code, a); emit('key', a); } else if (I.on && WALK.has(a) && !held.has(e.code)) { held.add(e.code); K[a] = 1; } /* held down while a menu closed: walk on without pressing again */ } });
+  addEventListener('keyup', e => { lift(e.code); if (e.key === 'Meta') free(); /* a Mac never tells when a key is let go together with Cmd */ }); addEventListener('blur', () => { free(); I.hold = {}; stick(null); });
   const v = $('#view'); let drag = null;
-  v.addEventListener('mousedown', e => { if (!I.on || I.mode === 'touch' && e.sourceCapabilities?.firesTouchEvents) return; mode('key'); if (e.button === 0) { if (!document.pointerLockElement) lock(); press('atk'); } else if (e.button === 2) drag = [e.clientX, e.clientY]; else if (e.button === 1) { press('target'); e.preventDefault(); } if (e.button === 0) emit('tap', e.clientX, e.clientY, true); });
-  addEventListener('mouseup', e => { if (e.button === 0) release('atk'); if (e.button === 2) drag = null; if (e.button === 1) release('target'); }); v.addEventListener('contextmenu', e => e.preventDefault());
+  v.addEventListener('mousedown', e => { if (!I.on || I.mode === 'touch' && e.sourceCapabilities?.firesTouchEvents) return; mode('key'); if (e.button === 0) { if (!document.pointerLockElement) lock(); held.add('Mouse0'); press('atk'); emit('tap', e.clientX, e.clientY, true); return; } e.preventDefault(); const c = 'Mouse' + e.button, a = actionOf(c); if (a) { down(c, a); emit('key', a); } else if (e.button === 2) drag = [e.clientX, e.clientY]; });
+  addEventListener('mouseup', e => { lift('Mouse' + e.button); if (I.on && e.button > 2) e.preventDefault(); /* the side buttons would leave the page */ if (e.button === 2) drag = null; }); v.addEventListener('contextmenu', e => e.preventDefault());
   let lastX = null, lastY = 0; addEventListener('mousemove', e => { if (!I.on) { lastX = null; return; } /* what the mouse did in a menu must not turn the camera */ if (document.pointerLockElement) { I.lx += cl(e.movementX, -160, 160) * .0024; I.ly += cl(e.movementY, -160, 160) * .0022; } else if (drag || I.nolock && I.mode === 'key') { if (lastX !== null) { I.lx += (e.clientX - lastX) * .0045; I.ly += (e.clientY - lastY) * .004; } } lastX = I.mx = e.clientX; lastY = e.clientY; }); document.addEventListener('mouseleave', () => { I.mx = undefined; lastX = null; });
   v.addEventListener('wheel', e => { I.zoom += cl(e.deltaY * (e.deltaMode ? 33 : 1) * (e.ctrlKey ? 8 : 1) / 100, -1, 1); e.preventDefault(); /* a touchpad sends many small steps */ }, { passive: false }); document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) { I.nolock = false; clearTimeout(retry); if (!want) document.exitPointerLock(); return; } freed = performance.now(); if (I.on && I.mode === 'key' && !I.nolock) emit('unlocked'); });
   // ---- touch: left half = stick, rest = look around ----

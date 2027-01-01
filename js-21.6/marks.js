@@ -8,6 +8,7 @@ import { S } from './state.js';
 import { W, h, floor } from './world.js';
 import { V } from './shape.js';
 import { I } from './input.js';
+import { recap } from './keys.js';
 import { questSpot } from './quest.js';
 import { CAM } from './player.js';
 import { sfx } from './audio.js';
@@ -50,11 +51,12 @@ on('kill', e => { if (W.practice) return; tmp.set(e.pos.x, e.pos.y + e.hgt * .5,
 
 // ---- arrows to the goal and to your own marker ----
 const near = 26; let goalKey = '', goalY = 0;
-function pointTo(el, x, y, z, on_) {
-  const me = S.me.pos, d = Math.hypot(x - me.x, z - me.z), show = on_ && d > 9 && !S.talk; if (el.hidden === show) el.hidden = !show; if (!show) return; const c = G.cam; tmp.set(x, y, z).applyMatrix4(c.matrixWorldInverse); const back = tmp.z > -1; tmp.applyMatrix4(c.projectionMatrix); let u = tmp.x, v = tmp.y; if (back) { u = -u; v = -v; const m = Math.max(Math.abs(u), Math.abs(v), .01); u = u / m * 4; v = -Math.abs(v / m) * 4; }
-  const touch = I.mode === 'touch', L = 46, R = G.w - (touch && G.w > G.h ? 325 * set.btn : 46), T = G.w < 560 ? 210 : 150, B = G.h - (touch ? (G.w < G.h ? 300 : 120) : 150); let sx = (u * .5 + .5) * G.w, sy = (.5 - v * .5) * G.h; const cx = G.w / 2, cy = (T + B) / 2, off = back || sx < L || sx > R || sy < T || sy > B; if (off) { const dx = sx - cx, dy = sy - cy, k = Math.min(dx ? ((dx > 0 ? R : L) - cx) / dx : 1e9, dy ? ((dy > 0 ? B : T) - cy) / dy : 1e9); sx = cx + dx * k; sy = cy + dy * k; el.style.setProperty('--a', Math.atan2(dy, dx) + 'rad'); } el.classList.toggle('off', off); el.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px)`; el.style.opacity = off ? 1 : cl((d - 9) / 14, .25, 1); const s = Math.round(d / 4) + tt(' ม.', ' m'); if (el.txt !== s) { el.txt = s; el.lastElementChild.textContent = s; }
+// real: y is the height of the thing itself. Then the arrow stays when you stand right under it, and says so
+function pointTo(el, x, y, z, on_, real) {
+  const me = S.me.pos, d = Math.hypot(x - me.x, z - me.z), over = real && y - me.y > 14 && y - me.y > d * .6, show = on_ && (d > 9 || over) && !S.talk; if (el.hidden === show) el.hidden = !show; if (!show) return; const c = G.cam; tmp.set(x, y, z).applyMatrix4(c.matrixWorldInverse); const back = tmp.z > -1; tmp.applyMatrix4(c.projectionMatrix); let u = tmp.x, v = tmp.y; if (back) { u = -u; v = -v; const m = Math.max(Math.abs(u), Math.abs(v), .01); u = u / m * 4; v = -Math.abs(v / m) * 4; }
+  const touch = I.mode === 'touch', L = 46, R = G.w - (touch && G.w > G.h ? 325 * set.btn : 46), T = G.w < 560 ? 210 : 150, B = G.h - (touch ? (G.w < G.h ? 300 : 120) : 150); let sx = (u * .5 + .5) * G.w, sy = (.5 - v * .5) * G.h; const cx = G.w / 2, cy = (T + B) / 2, off = back || sx < L || sx > R || sy < T || sy > B; if (off) { const dx = sx - cx, dy = sy - cy, k = Math.min(dx ? ((dx > 0 ? R : L) - cx) / dx : 1e9, dy ? ((dy > 0 ? B : T) - cy) / dy : 1e9); sx = cx + dx * k; sy = cy + dy * k; el.style.setProperty('--a', Math.atan2(dy, dx) + 'rad'); } el.classList.toggle('off', off); el.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px)`; el.style.opacity = off || over ? 1 : cl((d - 9) / 14, .25, 1); const s = Math.round((over ? y - me.y : d) / 4) + tt(' ม.', ' m') + (over ? ' ▲' : ''); if (el.txt !== s) { el.txt = s; el.lastElementChild.textContent = s; }
 }
-function goals() { const play = S.screen === 'play' && !S.arena && !S.me.dead, q = play ? questSpot() : null, k = q ? q[0] + ',' + q[1] : ''; if (k !== goalKey) { goalKey = k; if (q) goalY = q[2] !== undefined ? q[2] + 3 : Math.max(0, floor(q[0], q[1], 300)) + 8; } pointTo($('#goal'), q ? q[0] : 0, goalY, q ? q[1] : 0, !!q && S.combat <= 0); const p = S.pin; pointTo($('#goto'), p ? p.x : 0, p ? p.y + 6 : 0, p ? p.z : 0, play && !!p); if (p && Math.hypot(p.x - S.me.pos.x, p.z - S.me.pos.z) < 9) { S.pin = null; sfx('ding', { v: .5 }); } }
+function goals() { const play = S.screen === 'play' && !S.arena && !S.me.dead, q = play ? questSpot() : null, k = q ? q[0] + ',' + q[1] : ''; if (k !== goalKey) { goalKey = k; if (q) goalY = q[2] !== undefined ? q[2] + 3 : Math.max(0, floor(q[0], q[1], 300)) + 8; } pointTo($('#goal'), q ? q[0] : 0, goalY, q ? q[1] : 0, !!q && S.combat <= 0, q?.[2] !== undefined); const p = S.pin; pointTo($('#goto'), p ? p.x : 0, p ? p.y + 6 : 0, p ? p.z : 0, play && !!p); if (p && Math.hypot(p.x - S.me.pos.x, p.z - S.me.pos.z) < 9) { S.pin = null; sfx('ding', { v: .5 }); } }
 
 // ---- short tips, each shown once, until you have done it ----
 const did = {}, T = () => S.t - tipAt; let tip = null, tipAt = 0, rest = 1.5, from = null; const foeNear = () => S.enemies.some(e => !e.dead && !e.rest && e.pos.distanceTo(S.me.pos) < near);
@@ -73,7 +75,7 @@ const TIPS = [
   { id: 'book', when: () => save.kills > 5 && !foeNear(), done: () => did.book, key: ['กด <kbd>L</kbd> เปิดสมุดเควสต์ มีรางวัลให้กดรับด้วย', 'Press <kbd>L</kbd> for the quest book. There are rewards to collect in it'], touch: ['แตะรายการมุมซ้ายบนเพื่อเปิดสมุดเควสต์ มีรางวัลให้กดรับด้วย', 'Tap the to-do list for the quest book. There are rewards to collect in it'] }
 ];
 on('hit', () => { did.hit = 1; }); on('cast', () => { did.cast = 1; }); on('mapsel', () => { did.map = 1; }); on('warp', () => { did.map = 1; }); on('gain', () => { did.gain = 1; }); on('kitchen', () => { did.cook = 1; }); on('ate', () => { did.eat = 1; }); on('claimed', () => { did.book = 1; }); on('openbook', () => { did.book = 1; });
-const words = t => { const w = I.mode === 'touch' ? t.touch : t.key; if (['s1', 'hold'].includes(tip?.id) && S.me.h.hint) { const q = I.mode === 'touch' ? S.me.h.hint.touch : S.me.h.hint.key; return tt(q[0], q[1]); } return tt(w[0], w[1]).replace('{s1}', tt(...S.me.h.tip)); };
+const words = t => { const w = I.mode === 'touch' ? t.touch : t.key; if (['s1', 'hold'].includes(tip?.id) && S.me.h.hint) { const q = I.mode === 'touch' ? S.me.h.hint.touch : S.me.h.hint.key; return recap(tt(q[0], q[1])); } return recap(tt(w[0], w[1])).replace('{s1}', tt(...S.me.h.tip)); };
 function tips(dt) {
   const el = $('#tip'); if (S.screen !== 'play' || S.arena || S.me.dead) { if (tip) { el.classList.remove('on'); tip = null; } rest = 1.5; return; } if (!from) from = S.me.pos.clone(); save.tips = save.tips || []; if (save.kills > 12 && !save.tips.length) save.tips = ['move', 'atk', 's1', 'talk', 'fly', 'dash'];
   if (tip) { const ok = tip.done(); if (S.talk || tip.id === 'hold' && !S.me.h.hint || ok && T() > 1.2 || T() > 15 || T() > 3 && !tip.when() || el.lang_ !== set.lang + I.mode) { el.classList.remove('on'); if (ok || T() > 15) { save.tips.push(tip.id); store(); } if (ok) sfx('ding', { v: .25, r: 1.3 }); tip = null; rest = ok ? 1.2 : 4; } return; }
