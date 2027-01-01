@@ -41,7 +41,7 @@ export const read = k => { try { return JSON.parse(localStorage.getItem(k)); } c
 export const write = (k, o) => { try { localStorage.setItem(k, JSON.stringify(o)); return true; } catch (e) { return false; } };
 // acc.cur: the account that is signed in ('' = none) · acc.list: { id, name, pin, hero, lv }
 export const acc = { v: 1, cur: '', list: [] }; { const a = read(KEY + '-acc'); if (a && a.v === 1 && Array.isArray(a.list)) { acc.list = a.list.filter(q => q && q.id && typeof q.name === 'string'); acc.cur = acc.list.some(q => q.id === a.cur) ? a.cur : ''; } }
-export const storeAcc = () => write(KEY + '-acc', acc);
+export const storeAcc = () => !gone && write(KEY + '-acc', acc);
 // whatever is broken in a save (a number where a list belongs, text where a number belongs) is left out, so one bad field never stops the game or the admin's list of players
 const MORE = { nick: '', title: '', titles: [], tips: [], hunts: 0, huntLv: 0, upto: 0, at: 0, g: {} }, isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 export const sound = a => { const B = { ...NEW(), ...MORE }; for (const k of Object.keys(a)) { if (!Object.hasOwn(B, k)) continue; const v = a[k], d = B[k]; if (k === 'pos' ? v === null || Array.isArray(v) || isObj(v) : k === 'day' ? v === null || isObj(v) && Array.isArray(v.p) && Number.isFinite(v.d) : Array.isArray(d) ? Array.isArray(v) : isObj(d) ? isObj(v) : typeof d === 'number' ? Number.isFinite(v) && (v >= 0 || k === 'k0') : typeof d === 'boolean' || typeof v === typeof d) continue; delete a[k]; } for (const k of ['kr', 'kn', 'tr', 'gifts']) if (a[k]) a[k] = a[k].filter(isObj); return a; };
@@ -50,13 +50,18 @@ export const start0 = a => Math.round((a.coins || 0) + (a.paid || 0) - (a.extra 
 export const made = a => (a?.pulls || 0) + (a?.spins || 0) + (a?.swaps || 0); // summons of all kinds and steps of trades: this number only goes up
 // a save from before the leaderboard: count the coins from what was beaten, opened and finished
 export function guess(a) { const n = v => Object.values(v || {}).reduce((s, x) => s + (Number(x) || 0), 0), boss = n(a.bosses); return Math.round(Math.max(0, (a.kills || 0) - boss) * 6 + boss * 120 + (a.chests?.length || 0) * 50 + Object.values(a.side || {}).filter(x => x === 15).length * 95 + Math.max(0, (a.quest || 0) - 9) * 60); }
+// one tab plays at a time: the newest one. A tab that was left open stops and stores nothing any more; its old save would wipe out what was played in the new one
+const TAB = Math.random().toString(36).slice(2, 10), OWNER = KEY + '-tab'; let gone = false, last = false, wrote = false; write(OWNER, TAB);
+const leave = v => { if (gone) return; if (v) { last = true; emit('lastkeep'); last = false; } gone = true; emit('away'); };
+export const away = () => { if (!gone) { const t = read(OWNER); if (t && t !== TAB) leave(); } return gone; };
+addEventListener('storage', e => { if (e.key === OWNER) { if (e.newValue && read(OWNER) !== TAB) leave(true); } else if (e.key === slot(acc.cur) && !gone && !wrote) { const k = fit(read(e.key)); if (k && (k.at || 0) > (save.at || 0)) { save = k; emit('account'); } /* the last seconds of the tab that has just stopped */ } }); addEventListener('pageshow', e => { if (e.persisted) away(); });
 { const a = fit(read(slot(acc.cur))), b = read(KEY + '-set'); if (a) save = a; if (b) set = { ...set, ...b }; }
 // force: an older state is put back on purpose. Otherwise a second tab with an older save can't bring back coins that were spent in the first one
-export const store = force => { if (!force) { const k = read(slot(acc.cur)); if (k && k.v === 1 && made(k) > made(save) && (k.mo || 0) >= (save.mo || 0) && (k.ss || 0) >= (save.ss || 0)) { save = fit(k); emit('othertab'); return false; } } save.at = Date.now(); const q = acc.list.find(q => q.id === acc.cur); if (q && (q.lv !== save.lv || q.hero !== save.hero)) { q.lv = save.lv; q.hero = save.hero; storeAcc(); } const ok = write(slot(acc.cur), save); emit('stored', ok); return ok; };
+export const store = force => { if (!last && away()) return false; wrote = true; if (!force) { const k = read(slot(acc.cur)); if (k && k.v === 1 && made(k) > made(save) && (k.mo || 0) >= (save.mo || 0) && (k.ss || 0) >= (save.ss || 0)) { save = fit(k); emit('othertab'); return false; } } save.at = Date.now(); const q = acc.list.find(q => q.id === acc.cur); if (q && (q.lv !== save.lv || q.hero !== save.hero)) { q.lv = save.lv; q.hero = save.hero; storeAcc(); } const ok = write(slot(acc.cur), save); emit('stored', ok); return ok; };
 // change to the save of another account; give replaces what is in it
 export const openSlot = (id, give) => { acc.cur = id; storeAcc(); save = fit(give) || fit(read(slot(id))) || NEW(); if (give) store(true); return save; };
 export const peek = id => fit(read(slot(id)));
-export const dropSlot = id => { try { localStorage.removeItem(slot(id)); } catch (e) { /* nothing stored */ } };
+export const dropSlot = id => { if (!gone) try { localStorage.removeItem(slot(id)); } catch (e) { /* nothing stored */ } };
 export const played = a => !!a && !!(a.lv || a.xp || a.quest || a.chests?.length || a.pencils?.length || a.kills || a.coins || Object.keys(a.skins || {}).length || Object.keys(a.tickets || {}).length || Object.keys(a.heroes || {}).length || Object.keys(a.side || {}).length || Object.keys(a.bag || {}).length || Object.keys(a.cook || {}).length);
 export const storeSet = () => { try { localStorage.setItem(KEY + '-set', JSON.stringify(set)); } catch (e) { /* private mode: settings last until the page closes */ } };
 export const resetSave = () => { const { pid, g, secs, earned, pulls, spins, swaps, tr, paid, extra, ss, mo, got, codes, upto } = save; save = { ...NEW(), pid, ...(g ? { g } : {}), secs, earned, pulls, spins, swaps, tr, paid, extra, ss, mo, got, codes, upto }; save.k0 = start0(save); store(true); };

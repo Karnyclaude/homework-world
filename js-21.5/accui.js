@@ -4,7 +4,7 @@ import { save, acc, tt, on, emit, season } from './util.js';
 import { hero } from './heroes/index.js';
 import { sfx } from './audio.js';
 import { $, show, shown, toast } from './ui.js';
-import { current, clean, create, signIn, signOut, remove, toCode, fromCode, useCode, cloud, connect, signCloud, settle, isCloud, flush, played, who, BOSS, isBoss, google, switchGoogle, forget, rename } from './account.js';
+import { current, clean, create, signIn, signOut, remove, toCode, fromCode, useCode, cloud, connect, signCloud, settle, isCloud, flush, played, who, BOSS, isBoss, google, switchGoogle, forget, rename, recheck } from './account.js';
 import * as G from './google.js';
 import { picture, art } from './skins.js';
 import { drawTitles, myTitle, tag } from './titles.js';
@@ -65,8 +65,8 @@ export function initAccount() {
   G.onMiss(() => draw()); G.ask().then(ok => { asked = true; chip(); if (ok) { if (isCloud()) connect(); else setTimeout(async () => { await connect(); /* signed in with Google, but the page was closed before the save was there: finish it */ if (cloud.via === 'google' && cloud.state === 'ready' && !isCloud() && !asking && !gbusy) { await online(); if (asking && S.screen === 'menu') show('account'); } }, 2500); } else draw(); }); addEventListener('online', () => { if (G.on() && cloud.state === 'off') connect(); });
   on('account', () => { asking = false; open = wrong = ''; chip(); draw(); }); on('cloud', () => { chip(); draw(); }); on('owner', () => { chip(); draw(); }); on('skin', chip); on('titles', () => { chip(); draw(); });
   on('judged', () => { if (S.screen === 'menu') show('account'); else unread = true; draw(); }); on('caughtup', () => toast(tt('โหลดเซฟล่าสุดจากออนไลน์แล้ว', 'Loaded your newest online save'))); on('othertab', () => { emit('halt'); emit('account'); toast(tt('เกมเปิดอยู่ในอีกแท็บ โหลดเซฟล่าสุดจากแท็บนั้นแล้ว', 'The game is open in another tab. Its newer save was loaded here.')); });
-  on('cloudnewer', ok => { if (ok && S.screen === 'menu') { settle('online'); toast(tt('โหลดเซฟล่าสุดจากออนไลน์แล้ว', 'Loaded your newest online save')); } else if (S.screen === 'menu' && shown() === 'menu') show('account'); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); }); if (isCloud() && window.claude?.use) connect(); chip();
+  on('cloudnewer', ok => { if (ok && S.screen === 'menu') { settle('online'); toast(tt('โหลดเซฟล่าสุดจากออนไลน์แล้ว', 'Loaded your newest online save')); } else if (S.screen === 'menu' && shown() === 'menu') show('account'); else if (S.screen === 'play') toast(tt('เครื่องอื่นเล่นต่อไปแล้วเหมือนกัน กลับเมนูหลักเพื่อเลือกเซฟ', 'Another device has saved too. Go to the main menu to choose a save.')); });
+  let left = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { left = Date.now(); flush(); } else if (Date.now() - left > 30000 || window.__soon) recheck(); }); if (isCloud() && window.claude?.use) connect(); chip();
 }
 let bring = null, offer = false; // offer: the link from the old version brought a save, and this device already has one
 // the first time in the menu: load what the link brought. On a device that already has progress, the player decides

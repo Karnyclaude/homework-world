@@ -9,6 +9,7 @@ const $ = s => document.querySelector(s), PICK = 'button:not([disabled]),a[href]
 const seen = e => { const r = e.getClientRects()[0]; return !!r && r.width > 1 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[inert],[hidden]'); };
 // where the ring may go: the open screen, or the answers in a talk
 function area() {
+  const d = $('dialog[open]'); if (d) return d;
   const s = [...document.querySelectorAll('section.scr:not([hidden])')].find(q => q.id !== 'load'); if (s) { const w = s.querySelector('#won:not([hidden])'); return w && w.querySelector(PICK) ? w : s; }
   return S.screen === 'play' && S.talk?.ask && $('#talk-1') ? $('#talk') : null;
 }

@@ -4,7 +4,7 @@
 //  3. a save code that can be typed in on another device
 import { ORDER, COOKS, FOES, MAXN } from './goods.js';
 import * as G from './google.js';
-import { save, store, acc, storeAcc, openSlot, peek, dropSlot, played, emit, on, guess, MAXLV, made, blank, newSeason, season, swap } from './util.js';
+import { save, store, away, acc, storeAcc, openSlot, peek, dropSlot, played, emit, on, guess, MAXLV, made, blank, newSeason, season, swap } from './util.js';
 
 // ---- accounts in this browser ----
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
@@ -111,9 +111,17 @@ export async function forget() { if (cloud.via !== 'google' || cloud.state !== '
 function compare() { const r = cloud.remote; if (!r) return push(true); if (behind(r)) return catchUp(r); const dt = (r.at || 0) - (save.at || 0), newer = dt > 3000, ahead = rank(r) > rank(save); if (newer || ahead) { cloud.newer = r; emit('cloudnewer', newer && rank(r) >= rank(save)); } else if (dt < -3000) push(true); }
 // one write at a time, not more often than every 15 seconds, and only when something changed
 const same = (a, b) => !!a && !!b && JSON.stringify({ ...a, at: 0 }) === JSON.stringify({ ...b, at: 0 });
-function push(now) { if (!isCloud() || cloud.state !== 'ready' || cloud.newer || !busy && same(save, cloud.remote)) return; dirty = true; if (busy) return; clearTimeout(timer); const wait = now ? 0 : Math.max(0, last + (cloud.via === 'google' ? 25000 : 15000) - Date.now()); if (wait) { timer = setTimeout(send, wait); return; } send(); }
+function push(now) { if (away() || !isCloud() || cloud.state !== 'ready' || cloud.newer || !busy && same(save, cloud.remote)) return; dirty = true; if (busy) return; clearTimeout(timer); const wait = now ? 0 : Math.max(0, last + (cloud.via === 'google' ? 25000 : 15000) - Date.now()); if (wait) { timer = setTimeout(send, wait); return; } send(); }
+// nothing done here since the last time the save went online, except standing somewhere
+const idle = (a, b) => !!b && same({ ...a, pos: 0, time: 0, secs: 0 }, { ...b, pos: 0, time: 0, secs: 0 });
+// back in the game after a while: if another device has played in between, its save is loaded before anything new is played on the old one
+export async function recheck() {
+  const off = () => away() || cloud.via !== 'google' || cloud.state !== 'ready' || !isCloud() || cloud.newer || busy; if (off()) return; let r; try { r = await limit(G.read(), 12000); } catch (e) { return; }
+  if (off() || !r || seen.has(r.at || 0)) return; r = plain(r); const calm = idle(save, cloud.remote); cloud.remote = r; if (calm || behind(r)) return catchUp(r); cloud.newer = r; emit('cloudnewer', rank(r) >= rank(save));
+}
 let turn = 0; const put = async (s, mine) => { if (cloud.via !== 'google') return void await limit(doc.set(s), 15000); seen.add(s.at || 0); const n = turn; return limit(G.write(s, mine ? seen : null, () => n === turn), 15000); };
-async function send() { let good = false; if (!dirty || busy || !(doc || cloud.via === 'google') || !isCloud()) return; busy = true; dirty = false; last = Date.now(); const s = plain(save); try { const other = await put(s, true); if (other) { busy = false; cloud.remote = other; if (behind(other)) { catchUp(other); return false; } cloud.newer = other; emit('cloudnewer', rank(other) >= rank(s)); return false; } cloud.remote = s; good = true; if (cloud.err) { cloud.err = 0; emit('cloud', cloud.state); } } catch (e) { if (cloud.via === 'google' && /permission/i.test(String(e?.code || ''))) { busy = false; await again(); return false; } if (e?.code === 'invalid_argument') setState('refused'); else { dirty = true; cloud.err = 1; emit('cloud', cloud.state); clearTimeout(timer); timer = setTimeout(send, 60000); } } busy = false; if (dirty && !cloud.err) push(); return good; }
+on('away', () => { dirty = false; clearTimeout(timer); });
+async function send() { let good = false; if (away() || !dirty || busy || !(doc || cloud.via === 'google') || !isCloud()) return; busy = true; dirty = false; last = Date.now(); const s = plain(save), was = cloud.remote; try { const other = await put(s, true); if (other) { busy = false; cloud.remote = other; if (behind(other) || idle(save, was)) { catchUp(other); return false; } cloud.newer = other; emit('cloudnewer', rank(other) >= rank(s)); return false; } cloud.remote = s; good = true; if (cloud.err) { cloud.err = 0; emit('cloud', cloud.state); } } catch (e) { if (cloud.via === 'google' && /permission/i.test(String(e?.code || ''))) { busy = false; await again(); return false; } if (e?.code === 'invalid_argument') setState('refused'); else { dirty = true; cloud.err = 1; emit('cloud', cloud.state); clearTimeout(timer); timer = setTimeout(send, 60000); } } busy = false; if (dirty && !cloud.err) push(); return good; }
 // writes the save right now; true once it is stored online
 export async function sync(ms = 9000) { if (navigator.onLine === false) return false; const end = Date.now() + ms, wait = t => new Promise(r => setTimeout(r, t)); while (busy && Date.now() < end) await wait(150); if (busy) turn++; if (busy || !isCloud() || cloud.state !== 'ready' || cloud.newer) return false; if (same(save, cloud.remote)) return true; clearTimeout(timer); dirty = true; const ok = await Promise.race([send(), wait(Math.max(1500, end - Date.now()))]) === true; if (!ok) turn++; return ok; }
 // how safe the save is: ok (stored online), two (another device has saved a different one), wait, net (no connection right now), login (signed out by Google), here (only on this device)
@@ -122,7 +130,7 @@ export const flush = () => { if (dirty) { clearTimeout(timer); return send(); } 
 on('stored', () => push());
 // a trade: change (changes a save, gives back false if that is not possible) and move (the trade itself) happen together or not at all. 'ok', 'no' (not possible), 'gone' (the trade has changed), 'net', 'off', 'denied'
 export async function exchange(change, move) {
-  if (cloud.via !== 'google' || !isCloud() || cloud.state !== 'ready' || cloud.newer) return 'off'; if (!await sync(12000) || busy) return 'net'; const id = acc.cur, step = s => { if (!change(s)) return false; s.swaps = (s.swaps || 0) + 1; return true; };
+  if (away() || cloud.via !== 'google' || !isCloud() || cloud.state !== 'ready' || cloud.newer) return 'off'; if (!await sync(12000) || busy) return 'net'; const id = acc.cur, step = s => { if (!change(s)) return false; s.swaps = (s.swaps || 0) + 1; return true; };
   busy = true; clearTimeout(timer); const s = plain(save); if (!step(s)) { busy = false; push(); return 'no'; } s.at = Date.now(); let r; try { r = await limit(G.deal(s, seen, move), 20000); } catch (e) { r = /permission/i.test(String(e?.code || '')) ? 'denied' : 'net'; } busy = false; last = Date.now();
   if (r === 'ok') { seen.add(s.at); if (acc.cur !== id) return 'ok'; step(save); cloud.remote = s; store(); emit('bag'); emit('traded'); return 'ok'; }
   if (r === 'other' || r === 'net') { cloud.state = 'idle'; connect(); return 'net'; } push(); return r; // not sure whether it went through: the online save knows

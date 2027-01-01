@@ -22,6 +22,8 @@ export const buzz = (ms, k = .5) => {
 };
 export const canBuzz = () => 'vibrate' in navigator || 'getGamepads' in navigator;
 export function initComfort() {
+  // browsers clean up what websites have stored when space runs out. Ask to keep the save; Firefox would open a question for that, so it is left alone
+  const hold = () => { if (S.screen === 'play' && !/Firefox/.test(navigator.userAgent)) { clearInterval(ht); try { navigator.storage?.persist?.().catch(() => { }); } catch (e) { /* not possible here */ } } }, ht = setInterval(hold, 20000);
   for (const e of ['pointerdown', 'keydown', 'touchstart', 'mousemove']) addEventListener(e, used, { passive: true, capture: true });
   setInterval(check, 15000); on('ouch', () => buzz(45, .45)); on('para', t => t && buzz(220, .8)); on('ko', () => buzz(380, 1));
 }

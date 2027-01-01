@@ -492,3 +492,5 @@ body.ring :focus{outline:5px solid var(--red)!important;outline-offset:3px;box-s
 @media(orientation:landscape) and (max-height:430px){.onhome #toast{right:calc(14px + var(--r));max-width:26vw;font-size:15px;padding:6px 12px}.onpage.mapmsg #toast{bottom:84px}}
 /* somebody is talking: messages go to the top, not over the words */
 body.talking:not(.onpage) #toast,body[data-input=touch].talking:not(.onpage) #toast{top:calc(10px + var(--t))}
+/* the game was opened in another tab */
+#tab{width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 24px);padding:22px 20px 24px;border:5px solid var(--ink);border-radius:22px;background:var(--paper);color:var(--ink);text-align:center;box-shadow:0 8px 0 var(--ink)}#tab::backdrop{background:rgba(26,18,38,.72)}#tab h2{font-size:26px;line-height:1.2;text-wrap:balance}#tab p{margin:10px 0 18px;font-weight:700;font-size:18px;line-height:1.4}#tab button{min-height:54px;padding:8px 30px;border:4px solid var(--ink);border-radius:14px;background:var(--yel);font-weight:900;font-size:20px;box-shadow:0 5px 0 var(--ink)}#tab button:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
