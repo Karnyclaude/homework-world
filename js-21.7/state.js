@@ -1,0 +1,2 @@
+// Shared game state, so the modules can find each other
+export const S = { me: null, enemies: [], target: null, screen: 'load', t: 0, combat: 0, boss: null, cheats: { cd: false, god: false }, npcs: [], talk: null, pin: null, duel: null, mine: 0, tap: null }; // duel: the fight against other players (duel.js) · mine: your own character is moving right now · tap: writes down what it does, for the others to see;

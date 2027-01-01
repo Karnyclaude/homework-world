@@ -1,4 +1,3 @@
-// Before you publish these rules, put the User UID of the admin (Firebase, Authentication, Users) in place of ADMIN_UID
 rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
@@ -18,7 +17,7 @@ service cloud.firestore {
       allow delete: if free(u);
       allow create, update: if free(u)
         && request.resource.data.keys().hasOnly(['v','at','lv','data','n','s','m'])
-        && has('at') is int && up(has('lv'), 500) && up(has('n'), 100000000)
+        && has('at') is int && up(has('lv'), 1000) && up(has('n'), 100000000)
         && request.resource.data.data.size() < 100000
         && has('s') == season() && has('m') == mod(u, 'm', 0)
         && (resource == null || has('s') > had('s') || has('m') > had('m') || has('n') >= had('n'));
@@ -27,14 +26,50 @@ service cloud.firestore {
       allow read: if on();
       allow delete: if me(u) || admin();
       allow create, update: if free(u)
-        && request.resource.data.keys().hasOnly(['name','hero','lv','secs','earned','at'])
-        && has('name').size() <= 16 && has('hero').size() <= 12 && up(has('lv'), 500)
+        && request.resource.data.keys().hasOnly(['name','hero','lv','secs','earned','at','it','ti'])
+        && has('name').size() <= 16 && has('hero').size() <= 12 && up(has('lv'), 1000)
+        && request.resource.data.get('it', '').size() <= 900 && request.resource.data.get('ti', '').size() <= 24
         && up(has('secs'), 1000000000) && up(has('earned'), 1000000000000)
         && has('at') == request.time;
+    }
+    function goods(v) { return v is string && v.matches('[st][.][a-z0-9]+(,[st][.][a-z0-9]+){0,3}') && v.size() <= 80; }
+    function party() { return on() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid); }
+    match /trades/{id} {
+      allow get: if on() && (resource == null || party() || admin());
+      allow list: if party() || admin();
+      allow create: if free(request.auth.uid) && id.matches(request.auth.uid + '_[0-4]')
+        && request.resource.data.keys().hasOnly(['from','to','fn','tn','fh','th','give','want','st','s','m','at'])
+        && has('from') == request.auth.uid && has('to') is string && has('to') != request.auth.uid && has('to').size() <= 128
+        && has('fn').size() <= 16 && has('tn').size() <= 16 && has('fh').size() <= 12 && has('th').size() <= 12
+        && goods(has('give')) && goods(has('want')) && has('st') == 'open'
+        && has('s') == season() && has('m') == mod(request.auth.uid, 'm', 0) && has('at') == request.time;
+      allow update: if free(request.auth.uid) && resource.data.to == request.auth.uid && resource.data.st == 'open'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['st']) && has('st') in ['yes','no'];
+      allow delete: if resource.data.from == request.auth.uid || admin();
+    }
+    function hosts(c) { return on() && get(/databases/$(db)/documents/rooms/$(c)).data.host == request.auth.uid; }
+    function old() { return resource.data.at < request.time - duration.value(3, 'm'); }
+    match /rooms/{c} {
+      allow read: if on();
+      allow create, update: if free(request.auth.uid) && c.matches('[A-Z]{4}')
+        && (resource == null || resource.data.host == request.auth.uid || old())
+        && request.resource.data.keys().hasOnly(['host','name','mode','open','pub','n','v','at'])
+        && has('host') == request.auth.uid && has('name').size() <= 16 && has('mode') in [1, 2]
+        && has('open') is bool && has('pub') is bool && up(has('n'), 4) && has('v').size() <= 12 && has('at') == request.time;
+      allow delete: if on() && (resource.data.host == request.auth.uid || admin() || old());
+      match /in/{u} {
+        allow get: if me(u) || hosts(c);
+        allow list: if hosts(c);
+        allow create, update: if free(u) && request.resource.data.keys().hasOnly(['name','offer','n','at'])
+          && has('name').size() <= 16 && has('offer').size() < 20000 && has('n').size() <= 20 && has('at') == request.time;
+        allow update: if hosts(c) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ans']) && has('ans').size() < 20000;
+        allow delete: if me(u) || hosts(c);
+      }
     }
     match /mail/{to}/letters/{id} { allow read: if on(); allow write: if admin(); }
     match /mods/{u} { allow get: if me(u) || admin(); allow list, write: if admin(); }
     match /state/{d} { allow get: if true; allow write: if admin(); }
+    match /rules/{v} { allow get: if v in ['3', '4']; }
     match /adm/{d} { allow read, write: if admin(); }
   }
 }

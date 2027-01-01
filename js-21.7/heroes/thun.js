@@ -1,0 +1,114 @@
+// ธัน (Thun): a foam blaster (M1), SMG rifle, Mortar, TANK
+import { G, prop } from '../gfx.js';
+import { V } from '../shape.js';
+import { P } from '../rig.js';
+import { S } from '../state.js';
+import { elytra } from './gear.js';
+import { blaster, smg, mortar, shell, pelletGeo } from './gear2.js';
+import { ic, K, Later, Shots, near, face, live, target, yawTo, flat, grow, legs } from './kit.js';
+import { spark, burst, dust, mark, wave, trail, pillar, num, shake, stop, light, dark, flash } from '../fx.js';
+import { floor, h, normal } from '../world.js';
+import { hurt, foes, chest, stun } from '../enemies.js';
+import { sfx, say } from '../audio.js';
+import { cl, mix, eo, back, PI, TAU, rnd, pick, tt, turn, damp } from '../util.js';
+let TE = '#35d9b9', OR = '#ff8a2e', YE = '#ffe27a', BL = '#5f9bff'; const TEAL = TE, tmp = V(), t2 = V(), up = V(0, 1, 0), nv = V();
+// the suit: everything he fires is black and gold, and the tank is black
+let kit = 'base'; const theme = me => { kit = me?.skin === 'suit' ? 'suit' : 'base'; const s = kit === 'suit'; TE = s ? '#ffd76a' : TEAL; OR = s ? '#f3b73a' : '#ff8a2e'; YE = s ? '#fff0b0' : '#ffe27a'; BL = s ? '#39456e' : '#5f9bff'; };
+// ---- the numbers (easy to tune). Damage is a multiple of the attack stat ----
+export const N = {
+  atkTime: .32, shot: { hit: .58, big: 1.5, speed: 84, range: 34 },
+  smg: { hit: .3, every: .085, time: 10, spread: .035, cd: 20, lv: 0, range: 34 },
+  mortar: { hit: 4.4, edge: 1.8, radius: 8, stun: 1.6, cd: 26, lv: 25, range: 52 },
+  tank: { ram: 1.5, every: .45, reach: 4.6, shell: 9.5, splash: 4.5, radius: 10, def: .5, cd: 60, lv: 50, range: 60 }
+};
+const later = Later(), pellets = Shots(pelletGeo, 40);
+
+// ---- M1: run and shoot. Every fourth shot is a big one that breaks shields ----
+const aim = { hr: [.2, 1.5, 1.42], hl: [-.02, 1.4, 1.28], er: [.6, -.6, -.4], el: [-.6, -.6, -.4], lean: [.08, 0, 0], head: [0, 0, 0], w: [0, 0, 0], fl: [-.36, 0, .35], fr: [.36, 0, -.35], hip: -.12 }, kick = { ...aim, hr: [.2, 1.66, 1.2], hl: [-.02, 1.56, 1.06], w: [-.28, 0, 0], lean: [-.02, 0, 0] };
+const muzzle = (me, o, d) => { me.gear[me.held === 'smg' ? 'smg' : 'sword'].updateWorldMatrix(true, false); return me.gear[me.held === 'smg' ? 'smg' : 'sword'].localToWorld(o.set(0, .34, d)); };
+function fire(me, t, from, dmg, spread, big) {
+  const v = V(); if (t) { chest(t, v).addScaledVector(t.vel, flat(t.pos, from) / N.shot.speed * .8).sub(from); } else v.set(Math.sin(me.ry), 0, Math.cos(me.ry)); v.normalize(); v.x += rnd(-spread, spread); v.y += rnd(-spread, spread) * .6; v.z += rnd(-spread, spread); v.setLength(N.shot.speed);
+  pellets.add({ p: from, v, r: big ? 1 : .45, s: big ? 2.2 : 1.15, life: .5, e: t, home: t ? 3.4 : 0, hit: e => { hurt(e, dmg, { from: me.pos, kb: big ? 9 : 1.2, up: big ? 3 : 0, kind: big ? 'mace' : 'sword', smash: !!big, big, color: YE }); return 0; }, off: s => { burst(s.p, big ? 14 : 5, { shape: 'dot', colors: [YE, '#ffffff', OR], size: big ? 1 : .55, speed: big ? 17 : 9, life: .3 }); if (big) { wave(s.p.clone().setY(h(s.p.x, s.p.z) + .1), 4, YE, .3); sfx('impact', { v: .4, r: 1.2, at: s.p }); shake(.2); } else sfx('pop', { v: .14, r: rnd(1.5, 2), at: s.p }); }, fx: (s) => { if (Math.random() < (big ? .8 : .35)) spark(s.p, { shape: 'dot', color: big ? OR : YE, size: big ? 1.1 : .5, end: 0, life: .18 }); } });
+  burst(from, big ? 9 : 4, { shape: 'star', colors: ['#ffffff', YE, OR], size: big ? 1.3 : .8, speed: 9, life: .14, spread: .1 }); spark(from, { shape: 'ring', color: '#ffffff', size: .5, end: big ? 3 : 1.6, life: .14 });
+}
+export function basic(me) {
+  const c = me.charge, pw = me.atk * (.3 + .7 * c * c), t = target(me); me.charge = 0; if (S.t - (me.lastAtk || -9) > 1.4) me.combo = 3; me.lastAtk = S.t; const n = me.combo = (me.combo + 1) % 4, big = n === 3; if (t) face(me, t); if (Math.random() < .12) say(['a1', 'a2', 'a3'][n % 3], .6); let done = 0;
+  return { name: 'atk', dur: big ? .42 : .26, cancel: .34, walk: .85, step(dt, k) {
+    if (t) face(me, t, dt, 22); const q = k < .06 ? aim : k < .15 ? kick : aim; me.pose = legs(me, q, dt); me.poseRate = 60; me.actor.ex = 'grit'; if (!done && k > (big ? .13 : .04)) { done = 1; fire(me, t, muzzle(me, V(), 1.95), pw * (big ? N.shot.big : N.shot.hit), .004, big); sfx(big ? 'cannon' : 'pop', { v: big ? .3 : .5, r: big ? 1.7 : rnd(1.15, 1.3) }); if (big) { sfx('jet', { v: .2, r: 1.9 }); shake(.18); } } if (big && !done && Math.random() < .7) spark(muzzle(me, tmp, 2), { shape: 'star', color: YE, size: 1.4, life: .1, end: 0, rot: 0 }); } };
+}
+
+// ---- 1: SMG rifle. For ten seconds the attack button is full auto ----
+const hold2 = { ...aim, hr: [.3, 1.22, .92], hl: [-.02, 1.2, 1.35], lean: [.16, 0, 0], hip: -.2 };
+function auto(me) { const t = target(me), c = Math.min(1, me.charge); me.charge = 0; if (t) face(me, t); const at = V(); fire(me, t, muzzle(me, at, 2.7), me.atk * N.smg.hit * c, N.smg.spread); sfx('pop', { v: .34, r: rnd(1.45, 1.7) }); if (++me.rounds % 3 === 0) sfx('penclick', { v: .16, r: 1.6 }); shake(.07); spark(me.actor.at(8, 0, .5, .2), { shape: 'pixel', color: YE, size: .32, vx: Math.cos(me.ry) * -7 + rnd(-2, 2), vy: rnd(6, 10), vz: Math.sin(me.ry) * 7 + rnd(-2, 2), grav: 30, life: .6 }); const o = rnd(-.05, .05); return { name: 'atk', dur: N.smg.every, cancel: .05, walk: .9, step(dt) { if (t) face(me, t, dt, 26); me.pose = legs(me, { ...hold2, hr: [.3, 1.22 + o, .86], hl: [-.02, 1.2 + o, 1.29], w: [-.05 + o, o, 0] }, dt); me.poseRate = 70; me.actor.ex = me.rounds % 40 > 24 ? 'happy' : 'shout'; } }; }
+const smgIcon = `<g transform="rotate(-28 24 24)"><path d="M4 21h8v9H4z" fill="#f7f9ff" ${K} stroke-width="2" stroke-linejoin="round"/><path d="M11 17h22v11H11z" fill="#ff8a2e" ${K} stroke-width="2.200" stroke-linejoin="round"/><path d="M33 19.500h7v5.500h-7z" fill="#f7f9ff" ${K} stroke-width="2"/><path d="M40 17.500h5v9.500h-5z" fill="#3f7dff" ${K} stroke-width="2"/><path d="M22 28h7l1 12h-7z" fill="#3f7dff" ${K} stroke-width="2.200" stroke-linejoin="round"/><path d="M13 28h6l-1 8h-6z" fill="#39415c" ${K} stroke-width="2" stroke-linejoin="round"/><path d="M14 14h14v4H14z" fill="#f7f9ff" ${K} stroke-width="1.800"/></g>`;
+function takeSmg(me) {
+  say(Math.random() < .55 ? 's1' : 's1b'); sfx('summon', { v: .35, r: 1.6 }); let on = 0;
+  return { name: 'smg', dur: .42, slow: .7, step(dt, k) {
+    me.pose = legs(me, k < .16 ? { ...P.raise, hr: [.35, 2.6, .5], hl: [-.6, 1.0, .5] } : { ...hold2, hr: [.3, 1.1, .7], hl: [-.12, 1.0, 1.0] }, dt); me.poseRate = 34; me.actor.ex = 'grin'; if (!on && k > .14) { on = 1; me.rounds = 0; me.setMode({ id: 'smg', name: { th: 'SMG', en: 'SMG rifle' }, icon: ic(smgIcon), color: OR, dur: N.smg.time, held: 'smg', basic: auto, atkTime: N.smg.every * .98, reach: N.smg.range, m1: { icon: ic(smgIcon) }, step: (d, m) => { if (S.screen !== 'play' && m.mode.t < 2.4 && !m.act && m.charge >= 1) m.act = { t: 0, soft: true, ...auto(m) }; else if (S.screen !== 'play' && m.mode.t > 2.4) m.endMode(); }, end: m => { sfx('turn', { v: .4 }); burst(m.actor.at(8, 0, 0, .6), 8, { shape: 'pixel', colors: [OR, '#ffffff', BL], size: .5, speed: 8 }); } }); burst(me.actor.at(8, 0, .2, .4), 14, { shape: 'star', colors: [OR, YE, '#ffffff'], size: 1, speed: 10, life: .4 }); sfx('penclick', { v: .7 }); sfx('clang', { v: .3, r: 1.5 }); } } };
+}
+
+// ---- 2: Mortar. He plants it, drops the shell in, and it comes down on the enemy ----
+const drop0 = { ...P.raise, hr: [.35, 2.55, .85], hl: [-.45, 1.9, .9], gl: 'open', lean: [.05, 0, 0], head: [-.2, 0, 0] }, duck = { hr: [.5, 1.9, .1], hl: [-.5, 1.9, .1], er: [.9, .2, 0], el: [-.9, .2, 0], lean: [.4, -.35, 0], hip: -.75, head: [.35, .2, 0], fl: [-.5, 0, .5], fr: [.45, 0, -.6], w: [1.2, 0, 0] };
+function boom(me, g, r, main, dHit, dEdge, sec) {
+  const c = OR;
+  near(g, r, q => { const k = cl(1 - (flat(q.pos, g) - q.r) / r), d = q === main ? dHit : mix(dEdge * .7, dEdge * 1.25, k); hurt(q, me.atk * d, { from: g, kb: 26, up: 9, kind: 'mace', smash: true, big: true, crit: q === main }); if (sec && stun(q, sec)) num(chest(q, tmp).setY(q.pos.y + q.hgt + 2.2), tt('มึน', 'Stunned'), 'block'); }, 12);
+  wave(g, r + 2, '#ffffff', .35, 1); wave(g, r + 5, c, .55, 1); pillar(g, r * .4, 16, YE, .5); mark('splat', g.x, g.z, r * .85, { color: '#4a4038', life: 2.4, y: g.y }); const v = g.clone().setY(g.y + 2); burst(v, 18, { shape: 'puff', colors: ['#ffffff', YE, OR, '#6b6470'], size: 3.4, end: .8, speed: 15, life: .75 }); burst(v, 14, { shape: 'star', colors: [YE, OR, '#ffffff'], size: 1.5, speed: 26, life: .5 }); burst(v, 12, { shape: 'pixel', colors: ['#7a6a50', '#9c8a6a'], size: .8, speed: 20, grav: 36, up: true, life: 1 }); dust(g, 14, 2, { speed: 20, size: 2 }); flash('#fff4d6', .3); sfx('boom', { v: .75 }); sfx('impact', { v: .5, r: .8 }); shake(.95); stop(.08);
+}
+function lob(me, e) {
+  const tube = mortar(kit), sh = shell(kit), a = me.ry, side = V(Math.sin(a) * 2.6 + Math.cos(a) * 1.5, 0, Math.cos(a) * 2.6 - Math.sin(a) * 1.5), at = V(me.pos.x + side.x, 0, me.pos.z + side.z); at.y = floor(at.x, at.z, me.pos.y + 2); tube.position.copy(at); G.scene.add(tube); grow(tube, 0); let st = 0; me.gear.sword.visible = false; say(Math.random() < .5 ? 's2' : 's2b'); sfx('clang', { v: .4, r: .8 }); sh.scale.setScalar(.9);
+  const last = V(e.pos.x, e.g ?? e.pos.y, e.pos.z), m = mark('zone', last.x, last.z, N.mortar.radius, { color: OR, y: last.y }); let t = 0, fired = 0, tr = null; const a0 = V(), T = 1.05;
+  later.add({ step(dt) {
+    t += dt; if (live(e) && fired < .6) last.set(e.pos.x, e.g ?? e.pos.y, e.pos.z); m.move(last.x, last.z, last.y); tube.rotation.set(0, yawTo(at, last), 0); if (t > 3.5) return true; if (st < 3) { grow(tube, back(t / .26)); if (m.d) m.d.u.k.value = 0; return false; }
+    fired += dt; const k = fired / T; tube.scale.set(1 + .25 * Math.exp(-fired * 9), 1 - .3 * Math.exp(-fired * 9), 1 + .25 * Math.exp(-fired * 9)); if (fired > .5) grow(tube, cl(1 - (fired - .5) / .25)); if (m.d) m.d.u.k.value = cl(k);
+    if (k < 1) { sh.position.lerpVectors(a0, last, k); sh.position.y += Math.sin(k * PI) * 17; t2.copy(sh.position); sh.rotation.set(0, 0, 0); const dy = Math.cos(k * PI) * PI * 17 + (last.y - a0.y), dx = flat(a0, last); sh.rotation.set(PI / 2 - Math.atan2(dy, dx), yawTo(a0, last), 0, 'YXZ'); tr.add(t2); if (Math.random() < .8) spark(t2, { shape: 'puff', color: pick(['#ffffff', '#d9dce6']), size: 1.1, end: 1.8, life: .5, alpha: .8 }); if (k > .62 && !st.fall) { if (st === 3) { st = 4; sfx('fall', { v: .45, r: 1.2, at: last }); } } return false; }
+    boom(me, last.clone().setY(last.y + .1), N.mortar.radius, live(e) ? e : null, N.mortar.hit, N.mortar.edge, N.mortar.stun); return true;
+  }, end() { m.off(); tr?.end(); G.scene.remove(tube, sh); } });
+  return { name: 'mortar', dur: 1.02, slow: .12, noTurn: true, end() { if (st < 3) go(); me.gear.sword.visible = me.held === 'sword'; }, step(dt, k) {
+    face(me, e, dt, 8); if (k > .16 && st === 0) { st = 1; G.scene.add(sh); } if (st === 1) { const q = me.actor.at(8, 0, .1, .1); sh.position.copy(q); sh.rotation.set(.3, me.ry, 0); if (k > .46) { st = 2; } } if (st === 2) { const q = cl((k - .46) / .12); sh.position.lerpVectors(me.actor.at(8, 0, 0, .1), t2.copy(at).setY(at.y + 2.4), q); if (k > .6) go(); } me.pose = k < .46 ? drop0 : duck; me.poseRate = k < .46 ? 18 : 40; me.actor.ex = k < .46 ? 'grit' : k < .75 ? 'shout' : 'grin'; } };
+  function go() { st = 3; tube.rotation.set(0, yawTo(at, last), 0); a0.set(0, 3.3, 1.6).applyEuler(tube.rotation).add(at); tr = trail(OR, .9); G.scene.add(sh); sfx('cannon', { v: .6, r: 1.15 }); burst(a0, 16, { shape: 'puff', colors: ['#ffffff', YE, '#c9ced9'], size: 2.2, end: .5, speed: 10, up: true, life: .5 }); wave(at, 5, '#ffffff', .35, 1); dust(at, 10, 1.4, { speed: 12 }); shake(.4); }
+}
+
+// ---- 3: TANK. He turns into a tank, rams whatever is in the way, and turns back after its one shell ----
+const tankIcon = `<path d="M5 27h36l3 6-5 8H9l-6-8z" fill="#39415c" ${K} stroke-width="2.200" stroke-linejoin="round"/><path d="M8 19h29l5 8H4z" fill="#6f9a4a" ${K} stroke-width="2.200" stroke-linejoin="round"/><path d="M14 10h14l4 9H11z" fill="#86b75a" ${K} stroke-width="2.200" stroke-linejoin="round"/><path d="M29 12h16v4H30z" fill="#86b75a" ${K} stroke-width="2"/><circle cx="12" cy="34" r="3.400" fill="#c9d1e2" ${K} stroke-width="1.800"/><circle cx="23.500" cy="34" r="3.400" fill="#c9d1e2" ${K} stroke-width="1.800"/><circle cx="35" cy="34" r="3.400" fill="#c9d1e2" ${K} stroke-width="1.800"/>`;
+const outIcon = `<path d="M9 7h17v34H9z" fill="#6f9a4a" ${K} stroke-width="2.200" stroke-linejoin="round"/><path d="M22 20h11v-7l12 11-12 11v-7H22z" fill="#ffd23f" ${K} stroke-width="2.200" stroke-linejoin="round"/>`;
+let body = null; const SIZE = 1.02;
+const poof = p => { burst(tmp.copy(p).setY(p.y + 2.5), 20, { shape: 'puff', colors: ['#ffffff', '#d9dce6', TE], size: 3, end: .6, speed: 12, life: .55 }); burst(tmp, 12, { shape: 'star', colors: [YE, '#ffffff', TE], size: 1.2, speed: 16, life: .5 }); wave(p, 8, TE, .45, 1); };
+function blast(me) { // the one shell
+  const t = target(me), T = me.mode; if (t) face(me, t); let out = 0; me.charge = 0;
+  return { name: 'shell', dur: .75, cancel: 9, end() { if (me.mode === T && out) me.endMode(); }, step(dt, k) {
+    if (t && !out) face(me, t, dt, 12); me.vel.x *= .8; me.vel.z *= .8; if (!out && k > .3) {
+      out = 1; T.shot = 1; const d = t ? yawTo(me.pos, t.pos) : me.ry; T.ry = d; const from = V(me.pos.x + Math.sin(d) * 6.6, me.pos.y + 3.5, me.pos.z + Math.cos(d) * 6.6), to = t ? chest(t, V()) : V(me.pos.x + Math.sin(d) * 36, me.pos.y + 1.5, me.pos.z + Math.cos(d) * 36), v = to.clone().sub(from).setLength(120), sh = shell(kit), tr = trail(YE, 1.6); let q = 0, hit = 0; sh.scale.setScalar(1.35); G.scene.add(sh); sh.position.copy(from); T.kick = 1; me.push.x -= Math.sin(d) * 14; me.push.z -= Math.cos(d) * 14; say('s3b'); sfx('cannon', { v: .9 }); sfx('boom', { v: .5, r: 1.2 }); flash('#fff4d6', .25); shake(.8); burst(from, 18, { shape: 'puff', colors: ['#ffffff', YE, OR], size: 2.8, end: .6, speed: 18, life: .45 }); wave(me.pos, 9, '#ffffff', .4, 1); dust(me.pos, 14, 3, { speed: 16, size: 1.8 });
+      later.add({ step(dt) { q += dt; if (live(t)) { chest(t, tmp).sub(sh.position).setLength(120); v.lerp(tmp, 1 - Math.exp(-14 * dt)); } sh.position.addScaledVector(v, dt); sh.quaternion.setFromUnitVectors(up, tmp.copy(v).normalize()); tr.add(sh.position); spark(sh.position, { shape: 'puff', color: '#ffffff', size: 1.2, end: 2, life: .35, alpha: .8 }); const p = sh.position; hit = foes().find(e => Math.hypot(e.pos.x - p.x, e.pos.z - p.z) < e.r + 1.6 && Math.abs(e.pos.y + e.hgt / 2 - p.y) < e.hgt / 2 + 1.5); return !!hit || q > .75 || p.y < h(p.x, p.z) + .4; }, end() { tr.end(); G.scene.remove(sh); if (q > 0) { const p = sh.position, g = V(p.x, hit ? hit.g ?? hit.pos.y : floor(p.x, p.z, p.y + 1), p.z); if (S.me === me) boom(me, g.setY(g.y + .1), N.tank.radius, hit || t, N.tank.shell, N.tank.splash, 1.2); } } });
+    } } };
+}
+function toTank(me) {
+  let on = 0; say('s3'); sfx('powerup', { v: .5, r: .8 }); sfx('engine', { v: .5 });
+  return { name: 'tank', dur: .62, slow: 0, inv: true, step(dt, k) {
+    me.pose = k < .3 ? { ...P.kneel, hip: -.6 } : { ...P.raise, hip: 0 }; me.poseRate = 26; me.actor.ex = 'shout'; me.spin = k < .3 ? -TAU * eo(k / .3) * 2 : 0; if (Math.random() < .8) { const b = rnd(TAU); spark(me.pos.x + Math.cos(b) * 3, me.pos.y + rnd(0, 4), me.pos.z + Math.sin(b) * 3, { shape: 'pixel', color: pick(kit === 'suit' ? ['#2b3148', '#4a5474', TE, YE] : ['#6f9a4a', '#86b75a', TE, YE]), size: .7, vx: -Math.cos(b) * 9, vz: -Math.sin(b) * 9, life: .3 }); }
+    if (!on && k > .3) {
+      on = 1; if (!body) body = prop('tank'); body.u.tint.value.set(kit === 'suit' ? '#7a62a4' : '#ffffff'); const o = body, seen = new Map(); let snd = 0; G.scene.add(o); poof(me.pos); sfx('slam', { v: .5 }); sfx('clang', { v: .5, r: .7 }); shake(.5);
+      me.setMode({ id: 'tank', name: { th: 'รถถัง', en: 'TANK' }, icon: ic(tankIcon), color: '#a6e06a', dur: Infinity, ride: true, ry: me.ry, buff: { def: N.tank.def }, basic: blast, atkTime: .2, reach: N.tank.range, left: () => tt('กระสุน 1 นัด', '1 shell'), m1: { icon: ic(`<g transform="rotate(38 24 24)"><path d="M17 40V17c0-7 4-12 7-13 3 1 7 6 7 13v23z" fill="#ff8a2e" ${K} stroke-width="2.400" stroke-linejoin="round"/><path d="M17 20h14v6H17z" fill="#f7f9ff" ${K} stroke-width="1.800"/><path d="M17 33l-6 9h26l-6-9" fill="#3f7dff" ${K} stroke-width="2.200" stroke-linejoin="round"/></g>`) },
+        skills: [null, null, { id: 'out', cd: 1, lv: 0, range: 0, name: { th: 'ลงจากรถถัง', en: 'Climb out' }, icon: ic(outIcon), cast: m => ({ name: 'out', dur: .1, slow: 0, step() { }, end() { if (m.mode?.id === 'tank') m.endMode(); } }) }],
+        step(dt, m) { const T = m.mode; if (T.shot && !m.act) { m.endMode(); return; } const v = Math.hypot(m.vel.x, m.vel.z) + Math.hypot(m.push.x, m.push.z) * (m.dashT > 0 ? 1 : 0); m.actor.group.visible = false; if (S.screen !== 'play') { if (T.t < .75) { m.vel.x = Math.sin(m.ry) * 14; m.vel.z = Math.cos(m.ry) * 14; } else if (!T.shot && !m.act) m.act = { t: 0, soft: true, ...blast(m) }; } // on the character screen it shows itself
+          T.kick = damp(T.kick || 0, 0, 7, dt); T.ry = turn(T.ry, m.ry, 9, dt); normal(m.pos.x, m.pos.z, nv); const g = floor(m.pos.x, m.pos.z, m.pos.y + 1); if (g > h(m.pos.x, m.pos.z) + .3) nv.set(0, 1, 0); T.n = (T.n || V(0, 1, 0)).lerp(nv, 1 - Math.exp(-8 * dt)).normalize(); o.position.copy(m.pos); o.position.y += Math.sin(S.t * 34) * .035; o.quaternion.setFromUnitVectors(up, T.n); o.rotateY(T.ry); o.rotateX(-T.kick * .14); o.scale.setScalar(SIZE * Math.min(1, back(T.t / .28)));
+          snd -= dt; if (snd < 0) { snd = .85; sfx('engine', { v: v > 3 ? .3 : .14, r: v > 3 ? 1.1 : .8 }); } if (v > 5 && m.state === 'ground') { for (const s of [-1, 1]) if (Math.random() < dt * 22) spark(m.pos.x - Math.sin(T.ry) * 3.4 + Math.cos(T.ry) * s * 1.9, m.pos.y + .5, m.pos.z - Math.cos(T.ry) * 3.4 - Math.sin(T.ry) * s * 1.9, { shape: 'puff', color: '#e8dcc0', size: 1.2, end: 2.4, vy: 2.5, life: .5, alpha: .8 }); }
+          if (v > 4) near(tmp.set(m.pos.x + Math.sin(T.ry) * 1.8, m.pos.y, m.pos.z + Math.cos(T.ry) * 1.8), N.tank.reach, e => { if ((seen.get(e) || 0) > T.t) return; seen.set(e, T.t + N.tank.every); const p = cl(v / 22, .5, 1.6); hurt(e, m.atk * N.tank.ram * p, { from: m.pos, kb: 26 * p, up: 7, kind: 'mace', smash: true, big: p > 1 }); chest(e, t2); burst(t2, 9, { shape: 'star', colors: [YE, '#ffffff', OR], size: 1.1, speed: 16, life: .35 }); sfx('slam', { v: .5, r: 1.2 }); sfx('clang', { v: .35, r: .9 }); shake(.45); stop(.05); }, 6);
+        },
+        end(m) { G.scene.remove(o); m.actor.group.visible = true; if (S.me === m && S.screen === 'play' || m.act) { poof(m.pos); sfx('pop', { v: .7, r: .8 }); } m.wait(2); if (!m.dead) m.inv = Math.max(m.inv, .4); } });
+    } } };
+}
+export function update(dt) { later.update(dt); pellets.update(dt); }
+export function clear() { later.clear(); pellets.clear(); dark(1); }
+const shot = (x, y, c = '#ffe27a') => `<circle cx="${x}" cy="${y}" r="3.200" fill="${c}" ${K} stroke-width="1.800"/>`;
+export default {
+  id: 'thun', ready: true, ticket: true, model: 'thun', color: TEAL, voice: 'thun', reach: N.shot.range, name: { th: 'ธัน', en: 'Thun' }, tip: ['หยิบ SMG มายิงรัว', 'grab the SMG and go full auto'], role: { th: 'สายยิงกับรถถังส่วนตัว', en: 'Blasters and his own tank' },
+  about: { th: 'ยิงบลาสเตอร์กระสุนโฟมได้แบบไม่ต้องหยุดวิ่ง และเวลาจริงจังเขาจะกลายเป็นรถถัง', en: 'Fires foam blasters without slowing down. When things get serious, he becomes a tank.' },
+  hp: lv => 225 + 32 * lv, atk: lv => 20 + 4 * lv, atkTime: N.atkTime, basic, update, clear, load: theme, rest: { w: [1.15, 0, 0] },
+  gear(me) { const k = me.skin === 'suit' ? 'suit' : 'base', s = blaster(k), m = smg(k), w = elytra(); me.actor.wp.add(s, m); m.scale.setScalar(.95); s.scale.setScalar(1.08); me.actor.back.add(w); me.elytra = w; me.extra = []; return { sword: s, smg: m }; },
+  m1: { name: { th: 'ปืนพกโฟม', en: 'Handgun' }, icon: ic(`<g transform="rotate(-22 24 24)"><path d="M8 17h26v11H8z" fill="#3f7dff" ${K} stroke-width="2.400" stroke-linejoin="round"/><path d="M10 13h18v5H10z" fill="#f7f9ff" ${K} stroke-width="2"/><path d="M34 18.500h8v7h-8z" fill="#ff8a2e" ${K} stroke-width="2.200" stroke-linejoin="round"/><path d="M10 28h9l-2 13H8z" fill="#39415c" ${K} stroke-width="2.400" stroke-linejoin="round"/><path d="M19 29c5 0 7 1 7 5h-7" fill="none" ${K} stroke-width="2.200"/></g>` + shot(41, 33) + shot(35, 40)), desc: { th: 'ยิงไปเดินไปได้ กระสุนโฟมวิ่งเข้าหาเป้า ทุกนัดที่ 4 เป็นนัดใหญ่ที่ทำลายโล่ กดค้างเพื่อยิงต่อเนื่อง', en: 'Shoot while you run. The foam rounds bend towards the target, and every fourth one is a big shot that breaks shields. Hold to keep firing.' } },
+  skills: [
+    { id: 's1', show: .8, name: { th: 'ปืน SMG', en: 'SMG rifle' }, cd: N.smg.cd, lv: N.smg.lv, range: N.smg.range, cast: takeSmg, icon: ic(smgIcon + shot(40, 9) + shot(45, 16)), desc: { th: `หยิบ SMG มาใช้ ${N.smg.time} วินาที กดปุ่มตีค้างไว้เพื่อยิงรัวเต็มออโต้ เดินไปยิงไปได้`, en: `Pulls out an SMG for ${N.smg.time} seconds. Hold the attack button to go full auto, even while running.` } },
+    { id: 's2', need: true, show: 1.6, name: { th: 'ปืนครก', en: 'Mortar' }, cd: N.mortar.cd, lv: N.mortar.lv, range: N.mortar.range, cast: lob, icon: ic(`<path d="M8 41h26v4H8z" fill="#39415c" ${K} stroke-width="2"/><g transform="rotate(-24 20 38)"><path d="M14 18h13v21H14z" fill="#3f7dff" ${K} stroke-width="2.300" stroke-linejoin="round"/><path d="M12 14h17v6H12z" fill="#ff8a2e" ${K} stroke-width="2.200" stroke-linejoin="round"/><path d="M14 27h13v4H14z" fill="#f7f9ff" ${K} stroke-width="1.600"/></g><path d="M18 9C26 1 38 3 41 20" fill="none" stroke="#ffe27a" stroke-width="3" stroke-dasharray="4 3.500" stroke-linecap="round"/><path d="M36 20l10 1-6 10c-4-2-5-7-4-11z" fill="#ff8a2e" ${K} stroke-width="2" stroke-linejoin="round"/>`), desc: { th: `ตั้งปืนครกแล้วยิงโค้งลงใส่ศัตรู ระเบิดเป็นวงกว้าง กระเด็น และมึน ${N.mortar.stun} วินาที ทำลายโล่ได้`, en: `Sets up a mortar and drops a shell on the enemy: splash damage, knockback and a ${N.mortar.stun} second stun. Breaks shields.` } },
+    { id: 's3', late: true, show: 1.9, name: { th: 'รถถัง', en: 'TANK' }, cd: N.tank.cd, lv: N.tank.lv, range: N.tank.range, cast: toTank, icon: ic(tankIcon), desc: { th: 'กลายเป็นรถถัง วิ่งชนศัตรูให้กระเด็น ลดดาเมจที่โดน 50% ปุ่มตีคือยิงกระสุนนัดเดียวที่มี ยิงแล้วกลับเป็นธัน อยู่ในรถถังได้นานจนกว่าจะยิง คูลดาวน์เริ่มนับตอนกลับร่าง', en: 'Turns into a tank: ram enemies out of the way and take 50% less damage. The attack button fires its one shell, and then he turns back. He stays a tank until he fires. The cooldown starts when he turns back.' } }
+  ]
+};
